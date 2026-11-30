@@ -373,8 +373,14 @@ export function syncMobileFocusLift(controller) {
   /*
    * Mission / chat sheet: never swap the reading map pin for focus packing.
    * That reflow was the source of the map scale-up and chrome crush on focus.
+   *
+   * Open home (landing / 3/4): keep the existing compact/landing chrome.
+   * pinMobileFocusChrome was rearranging map + Path Finder on every tap.
    */
-  if (controller._mobileChatSheet) {
+  if (
+    controller._mobileChatSheet ||
+    (document.body.dataset.phase === "open" && !controller._mobileChatSheet)
+  ) {
     const frameRect = controller.frameEl.getBoundingClientRect();
     document.body.style.setProperty("--v2-mobile-focus-prompt-top", `${frameRect.top}px`);
     document.documentElement.style.setProperty("--v2-mobile-focus-lift", "0px");

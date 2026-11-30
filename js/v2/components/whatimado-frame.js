@@ -1,4 +1,4 @@
-import { FrameDockController, SNAP } from "../frame-dock.js?v=20261126-home-snap10";
+import { FrameDockController, SNAP } from "../frame-dock.js?v=20261130-home-type3";
 import { FrameBreatheController } from "../frame-breathe.js";
 
 import { buildFrameTemplate } from "../frame/template.js";
@@ -113,6 +113,8 @@ export class WhatimadoFrame extends HTMLElement {
         // Chat stays at the ¾ reading snap so the constellation stays above
         // the frame and the sheet does not drop to the floor while typing.
         if (this._dock._mobileChatSheet) return;
+        // Open home (landing / 3/4): keep the current sheet — do not glide or reflow.
+        if (document.body.dataset.phase === "open") return;
       }
       this._dock?.mobileGlideToTyping();
     };

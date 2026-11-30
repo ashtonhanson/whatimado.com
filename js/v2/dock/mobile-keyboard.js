@@ -31,6 +31,7 @@ export function syncMobileKeyboard(controller) {
     (controller.activeSnap === SNAP.MOBILE_COLLAPSED ||
       controller.activeSnap === SNAP.MOBILE_EXPANDED ||
       controller.frameEl.classList.contains("is-mobile-reading"));
+  const openHome = document.body.dataset.phase === "open" && !controller._mobileChatSheet;
   const focused = document.body.classList.contains("is-mobile-composer-focus");
 
   if (focused) {
@@ -66,11 +67,11 @@ export function syncMobileKeyboard(controller) {
      * pushed the fixed sheet below the visible area and hid the prompt. */
     controller.frameEl.style.removeProperty("transform");
 
-    if (chatReading || (!typing && controller._mobileChatSheet)) {
-      /*
-       * Freeze the sheet top for the keyboard session, but clamp so top+bottom
-       * never collapse the sheet to zero height (that made the prompt vanish).
-       */
+    /*
+     * Freeze sheet top for chat reading AND open home. Dropping top on open home
+     * collapsed the 3/4 landing sheet and hid the caret/typed text under the keys.
+     */
+    if (chatReading || openHome || (!typing && controller._mobileChatSheet)) {
       if (!Number.isFinite(controller._keyboardFrozenTop)) {
         const styled = Number.parseFloat(controller.frameEl.style.top);
         const currentTop = Number.isFinite(styled)
@@ -87,7 +88,7 @@ export function syncMobileKeyboard(controller) {
     }
 
     document.body.classList.add("is-mobile-keyboard-open");
-    /* Focus lift is a no-op for chat sheets (map frozen); still lock scroll. */
+    /* Focus lift is a no-op for chat / open-home sheets (map frozen); still lock scroll. */
     syncMobileFocusLift(controller);
     return;
   }

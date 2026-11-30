@@ -25,8 +25,8 @@ import {
   syncMobileFocusLift,
   syncMobileReadingMap,
   unpinMobileReadingMap
-} from "./mobile-focus-lift.js";
-import { clearKeyboardDock, syncMobileKeyboard } from "./mobile-keyboard.js";
+} from "./mobile-focus-lift.js?v=20261130-home-type3";
+import { clearKeyboardDock, syncMobileKeyboard } from "./mobile-keyboard.js?v=20261130-home-type3";
 import { measureCssVarLength } from "../layout/measure-css-var.js";
 
 export class FrameDockController {
@@ -513,68 +513,81 @@ export class FrameDockController {
     document.documentElement.style.removeProperty("--v2-open-compact-kicker-top");
     document.documentElement.style.removeProperty("--v2-open-compact-kicker-h");
     document.documentElement.style.removeProperty("--v2-open-compact-map-h");
+    document.documentElement.style.removeProperty("--v2-open-compact-map-top");
     document.documentElement.style.removeProperty("--v2-kicker-top");
     document.documentElement.style.removeProperty("--v2-map-svg-h");
   }
 
   /**
    * Pack map + demo + Path Finder into the band above a raised prompt (3/4 snap).
+   * Equal padding: menu → map → DEMO → Path Finder → subtitle → frame.
    * @param {number} frameTopPx Dock top in main coords (mobile may paint slightly lower)
    */
   _applyOpenHomeCompact(frameTopPx) {
     if (!this.mainEl) return;
     const sectionGap = measureCssVarLength("--v2-home-section-gap") || 20;
     const mainTop = this.mainEl.getBoundingClientRect().top;
-    /* Prefer the painted frame edge so padding matches what the user sees. */
     const paintedTop = this.frameEl.getBoundingClientRect().top - mainTop;
     const frameEdge = Number.isFinite(paintedTop) && paintedTop > 0 ? paintedTop : frameTopPx;
-    const mapEl = document.querySelector("whatimado-map");
-    const svg = mapEl?.querySelector(".whatimado-map__svg");
-    const svgTop = (svg?.getBoundingClientRect().top ?? mapEl?.getBoundingClientRect().top ?? 0) - mainTop;
-    const bandTop = Math.max(0, Number.isFinite(svgTop) ? svgTop : 0);
+    const headerH = this._mobileMode
+      ? measureCssVarLength("--v2-mobile-header-h") || 56
+      : measureCssVarLength("--v2-map-graph-top-pad") || 16;
+    /* Band starts under the menu bar. */
+    const bandTop = headerH;
     const total = Math.max(96, frameEdge - bandTop);
-    const scale = Math.max(0.52, Math.min(1, total / 260));
-    const gap = Math.max(10, Math.min(sectionGap, Math.round(sectionGap * Math.max(0.7, scale))));
-    const inner = Math.max(80, total - gap * 2);
+    const kicker = document.getElementById("frame-kicker");
+    const demo = kicker?.querySelector(".v2-kicker-demo");
+    const brand = kicker?.querySelector(".v2-kicker-brand");
+    const sub = kicker?.querySelector(".v2-kicker-sub");
 
     document.body.dataset.homeSnap = "three-quarter";
+
+    /*
+     * 4 blocks + 5 equal pads (menu→map, map→demo, demo→brand, brand→sub, sub→frame).
+     * Shrink type until the map slot stays usable.
+     */
+    let scale = Math.max(0.55, Math.min(1, total / 280));
+    let gap = sectionGap;
+    let textH = 0;
+    let mapH = 64;
+    for (let i = 0; i < 8; i += 1) {
+      document.documentElement.style.setProperty("--v2-home-compact-scale", String(scale));
+      document.documentElement.style.setProperty("--v2-home-compact-gap", `${gap}px`);
+      document.documentElement.style.setProperty("--v2-kicker-top", `${bandTop}px`);
+      document.documentElement.style.setProperty("--v2-kicker-reserve", "160px");
+      document.documentElement.style.setProperty("--v2-open-compact-kicker-h", "160px");
+      void kicker?.offsetHeight;
+      const demoH = Math.ceil(demo?.getBoundingClientRect().height || 14);
+      const brandH = Math.ceil(brand?.getBoundingClientRect().height || 18);
+      const subH = Math.ceil(sub?.getBoundingClientRect().height || 22);
+      textH = demoH + brandH + subH;
+      const free = Math.max(0, total - textH);
+      gap = Math.max(6, Math.min(sectionGap, Math.floor(free / 5)));
+      mapH = free - gap * 5;
+      if (mapH < 56) {
+        mapH = Math.min(56, Math.max(48, free - gap * 5));
+        gap = Math.max(6, Math.floor((free - mapH) / 5));
+        mapH = Math.max(48, free - gap * 5);
+      }
+      if ((mapH >= 64 && gap >= Math.min(12, sectionGap)) || scale <= 0.55) break;
+      scale = Math.max(0.55, scale - 0.05);
+    }
+
+    /* demo + gap + brand + gap + sub */
+    const kickerH = textH + gap * 2;
+    const mapTop = bandTop + gap;
+    const kickerTop = Math.min(mapTop + mapH + gap, frameEdge - gap - kickerH);
+
     document.documentElement.style.setProperty("--v2-home-compact-scale", String(scale));
     document.documentElement.style.setProperty("--v2-home-compact-gap", `${gap}px`);
-
-    /* Measure kicker content at this scale, then give leftover height to the map. */
-    const kicker = document.getElementById("frame-kicker");
-    document.documentElement.style.setProperty("--v2-kicker-top", `${frameEdge - gap - 140}px`);
-    document.documentElement.style.setProperty("--v2-kicker-reserve", "140px");
-    document.documentElement.style.setProperty("--v2-open-compact-kicker-h", "140px");
-    void kicker?.offsetHeight;
-    let measuredKicker = kicker?.scrollHeight || 0;
-    if (kicker) {
-      const demo = kicker.querySelector(".v2-kicker-demo");
-      const sub = kicker.querySelector(".v2-kicker-sub");
-      if (demo && sub) {
-        measuredKicker = Math.max(
-          measuredKicker,
-          Math.ceil(sub.getBoundingClientRect().bottom - demo.getBoundingClientRect().top)
-        );
-      }
-    }
-    const kickerH = Math.min(Math.max(measuredKicker + 6, 72), Math.round(inner * 0.48));
-    const mapH = Math.max(64, inner - kickerH);
-
+    document.documentElement.style.setProperty("--v2-open-compact-map-top", `${mapTop}px`);
     document.documentElement.style.setProperty("--v2-open-compact-map-h", `${mapH}px`);
     document.documentElement.style.setProperty("--v2-open-compact-kicker-h", `${kickerH}px`);
+    document.documentElement.style.setProperty("--v2-open-compact-kicker-top", `${kickerTop}px`);
     document.documentElement.style.setProperty("--v2-map-svg-h", `${mapH}px`);
     document.documentElement.style.setProperty("--v2-kicker-reserve", `${kickerH}px`);
+    document.documentElement.style.setProperty("--v2-kicker-top", `${kickerTop}px`);
 
-    void mapEl?.offsetHeight;
-    const liveSvgBottom =
-      (svg?.getBoundingClientRect().bottom ?? bandTop + mapH + mainTop) - mainTop;
-    const kickerTop = Math.max(bandTop + mapH + gap, liveSvgBottom + gap);
-    const maxKickerTop = Math.max(bandTop, frameEdge - gap - kickerH);
-    const pinnedTop = Math.min(kickerTop, maxKickerTop);
-
-    document.documentElement.style.setProperty("--v2-open-compact-kicker-top", `${pinnedTop}px`);
-    document.documentElement.style.setProperty("--v2-kicker-top", `${pinnedTop}px`);
     this.onLayout();
     requestAnimationFrame(() => {
       document.querySelector("whatimado-map")?.unlockFrameCoupling?.();
