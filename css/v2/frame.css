@@ -685,22 +685,22 @@ body.v2-app[data-phase="open"][data-home-snap="three-quarter"] .v2-frame-kicker:
 
 body.v2-app[data-phase="open"][data-home-snap="three-quarter"] .v2-kicker-demo {
   margin: 0 0 var(--v2-home-compact-gap, 1.25rem);
-  font-size: 1rem;
-  letter-spacing: 0.14em;
-  line-height: 1.2;
+  font-size: calc(1rem * var(--v2-home-compact-scale, 1));
+  letter-spacing: calc(0.14em * var(--v2-home-compact-scale, 1));
+  line-height: 1.15;
 }
 
 body.v2-app[data-phase="open"][data-home-snap="three-quarter"] .v2-kicker-brand {
   margin: 0;
-  font-size: clamp(1.1rem, 2.8vw, 1.5rem);
-  letter-spacing: 0.18em;
-  line-height: 1.25;
+  font-size: calc(clamp(1.1rem, 2.8vw, 1.5rem) * var(--v2-home-compact-scale, 1));
+  letter-spacing: calc(0.18em * var(--v2-home-compact-scale, 1));
+  line-height: 1.15;
 }
 
 body.v2-app[data-phase="open"][data-home-snap="three-quarter"] .v2-kicker-sub {
   margin: var(--v2-home-compact-gap, 1.25rem) auto 0;
-  font-size: clamp(0.88rem, 2.2vw, 1rem);
-  line-height: 1.55;
+  font-size: calc(clamp(0.88rem, 2.2vw, 1rem) * var(--v2-home-compact-scale, 1));
+  line-height: 1.25;
 }
 
 body.v2-app[data-phase="open"][data-home-snap="three-quarter"] whatimado-map .whatimado-map__stage {

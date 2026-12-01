@@ -13,6 +13,7 @@ import {
   mapDimStrength,
   measureAnchors,
   measureMobileAnchors,
+  measureMobileFrameChrome,
   resolveMobileSnap,
   resolveSnap
 } from "./anchors.js";
@@ -25,9 +26,9 @@ import {
   syncMobileFocusLift,
   syncMobileReadingMap,
   unpinMobileReadingMap
-} from "./mobile-focus-lift.js?v=20261130-home-fix5";
-import { clearKeyboardDock, syncMobileKeyboard } from "./mobile-keyboard.js?v=20261130-home-fix5";
-import { measureCssVarLength, viewportHeight } from "../layout/measure-css-var.js";
+} from "./mobile-focus-lift.js?v=20261130-home-fix4";
+import { clearKeyboardDock, syncMobileKeyboard } from "./mobile-keyboard.js?v=20261130-home-fix4";
+import { measureCssVarLength } from "../layout/measure-css-var.js";
 
 export class FrameDockController {
   /**
@@ -244,10 +245,7 @@ export class FrameDockController {
     this.frameEl.classList.remove("is-gliding", "is-settling");
   }
 
-  /**
-   * Mobile home — three snaps (expanded / home / collapsed). Land on Home with
-   * full-size Path Finder copy packed above the frame.
-   */
+  /** Mobile home — short prompt strip under the title stack (not the floor strip). */
   enterMobileOpenLayout() {
     if (!this.mainEl || !this._isMobile()) return;
 
@@ -256,11 +254,10 @@ export class FrameDockController {
     this._mobileChatSheet = false;
     this._stopMotion();
     this._docked = true;
-    this.activeSnap = SNAP.MOBILE_COLLAPSED;
+    this.activeSnap = SNAP.MOBILE_FOCUS;
     this._anchors = null;
     this._defaultFrameHeight = null;
     this._dockTransition = false;
-    this._openHomeTop = null;
 
     this._clearOpenHomeCompact();
     document.documentElement.style.removeProperty("--v2-docked-frame-top");
@@ -269,9 +266,15 @@ export class FrameDockController {
     this.frameEl.style.removeProperty("bottom");
     this.frameEl.style.removeProperty("height");
     this.frameEl.classList.add("is-docked", "is-mobile-docked");
-    this.frameEl.classList.remove("is-dragging", "is-animating", "is-gliding", "is-settling");
+    this.frameEl.classList.remove(
+      "is-dragging",
+      "is-animating",
+      "is-gliding",
+      "is-settling",
+      "is-mobile-sheet-floored"
+    );
     document.body.classList.remove("is-frame-dragging");
-    this.frameEl.dataset.snap = SNAP.MOBILE_COLLAPSED;
+    this.frameEl.dataset.snap = SNAP.MOBILE_FOCUS;
     document.body.classList.remove("is-hero-dismissing");
 
     requestAnimationFrame(() => {
@@ -280,11 +283,33 @@ export class FrameDockController {
         document.body.classList.add("is-mobile-shell-ready");
         return;
       }
+      /* A restored chat enters the sheet in the same frame; landing layout must not undo it. */
       if (!this._mobileChatSheet) {
-        const homeTop = this._ensureOpenHomeTop(anchors);
-        this._applyMobileSnapClasses(SNAP.MOBILE_COLLAPSED);
-        this._applyTop(homeTop, { snap: SNAP.MOBILE_COLLAPSED });
-        this._applyOpenHomeCompact(homeTop);
+        /*
+         * Homepage: CSS landing top (~32–38vh) with equal packing above a short
+         * prompt strip. Do not use the 25vh reading snap here — that crushes the
+         * map — and do not floor-stretch to the screen bottom.
+         */
+        this.frameEl.classList.add("is-mobile-typing");
+        this.frameEl.classList.remove("is-mobile-reading", "is-mobile-expanded", "is-mobile-sheet-floored");
+        document.body.classList.remove("is-mobile-reading", "is-mobile-expanded");
+        const cssDefault = measureCssVarLength("--whatimado-frame-top-default");
+        const floorTop = anchors.mapFocusTop ?? anchors.typingTop ?? anchors.mainH - 120;
+        let openPromptTop =
+          cssDefault > 0 ? cssDefault : anchors.homePromptTop ?? anchors.readingTop ?? anchors.homeBase;
+        openPromptTop = Math.min(Math.max(openPromptTop, (anchors.readingTop ?? 0) + 64), floorTop - 48);
+        this._applyOpenHomePromptStrip(openPromptTop);
+        const packedMapH = measureCssVarLength("--v2-open-compact-map-h");
+        if (packedMapH > 0 && packedMapH < 160) {
+          openPromptTop = Math.min(floorTop - 48, openPromptTop + (160 - packedMapH));
+          this._applyOpenHomePromptStrip(openPromptTop);
+        }
+        /* Prefer section-sized equal gaps when the floor still has room. */
+        const packedGap = measureCssVarLength("--v2-home-compact-gap");
+        if (packedGap > 0 && packedGap < 14) {
+          openPromptTop = Math.min(floorTop - 48, openPromptTop + (14 - packedGap) * 5);
+          this._applyOpenHomePromptStrip(openPromptTop);
+        }
         unpinMobileReadingMap();
       }
       this._bindMobileViewportWatch();
@@ -296,45 +321,16 @@ export class FrameDockController {
   }
 
   /**
-   * Home snap top: about three-quarters down, with room for the full-size title
-   * stack + complete map above the frame (never by shrinking type).
-   * @param {ReturnType<typeof measureMobileAnchors>} anchors
+   * Open-home prompt: short strip at frameTop, packed titles above, never floor-stretched.
+   * @param {number} frameTopPx
    */
-  _ensureOpenHomeTop(anchors) {
-    const headerH = measureCssVarLength("--v2-mobile-header-h") || 56;
-    const sectionGap = measureCssVarLength("--v2-home-section-gap") || 20;
-    const gap = sectionGap + 8;
-    const minMap = 180;
-    const kicker = document.getElementById("frame-kicker");
-    const demo = kicker?.querySelector(".v2-kicker-demo");
-    const brand = kicker?.querySelector(".v2-kicker-brand");
-    const sub = kicker?.querySelector(".v2-kicker-sub");
-    document.documentElement.style.setProperty("--v2-home-compact-scale", "1");
-    void kicker?.offsetHeight;
-    const textH =
-      Math.ceil(demo?.getBoundingClientRect().height || 16) +
-      Math.ceil(brand?.getBoundingClientRect().height || 24) +
-      Math.ceil(sub?.getBoundingClientRect().height || 36);
-    const needed = headerH + gap + minMap + gap + textH + gap * 2 + gap;
-    const vh = viewportHeight();
-    const mainTop = this.mainEl.getBoundingClientRect().top;
-    const threeQuarter = vh * 0.72 - mainTop;
-    const floorTop = (anchors.mapFocusTop ?? anchors.mainH - 120) - 40;
-    const homeTop = Math.min(floorTop, Math.max(needed, Math.min(threeQuarter, floorTop)));
-    this._openHomeTop = homeTop;
-    return homeTop;
-  }
-
-  /** @param {ReturnType<typeof measureMobileAnchors>} [anchors] */
-  _openHomeSnapTarget(snap, anchors = this._anchors) {
-    const a = anchors ?? this._refreshAnchors();
-    if (!a) return 0;
-    const homeTop = this._openHomeTop ?? this._ensureOpenHomeTop(a);
-    return {
-      [SNAP.MOBILE_EXPANDED]: a.expandedTop ?? a.topLock,
-      [SNAP.MOBILE_COLLAPSED]: homeTop,
-      [SNAP.MOBILE_FOCUS]: a.mapFocusTop ?? a.typingTop
-    }[snap] ?? homeTop;
+  _applyOpenHomePromptStrip(frameTopPx) {
+    this._applyTop(frameTopPx, { snap: SNAP.MOBILE_FOCUS });
+    this.frameEl.classList.remove("is-mobile-sheet-floored");
+    this.frameEl.style.bottom = "auto";
+    const chromeH = measureMobileFrameChrome(this.frameEl);
+    this.frameEl.style.height = `${chromeH}px`;
+    this._applyOpenHomeCompact(frameTopPx);
   }
 
   /** After send — floor the composer, park at mid reading (sheet covers lower ¾) */
@@ -441,7 +437,6 @@ export class FrameDockController {
 
   /**
    * Expand bottom-anchored reading sheet as messages accumulate.
-   * Open-home Home uses a packed landing top — do not pull it back to 25vh.
    */
   growForContent() {
     if (!this._mobileMode || !this.mainEl || this._dragging || this._gliding || this._settling) {
@@ -449,18 +444,6 @@ export class FrameDockController {
     }
 
     if (this.activeSnap !== SNAP.MOBILE_COLLAPSED) return;
-
-    const openHome =
-      document.body.dataset.phase === "open" && !this._mobileChatSheet;
-    if (openHome) {
-      const anchors = this._refreshAnchors();
-      if (!anchors) return;
-      const homeTop = this._ensureOpenHomeTop(anchors);
-      this._applyTop(homeTop, { snap: SNAP.MOBILE_COLLAPSED });
-      this._applyOpenHomeCompact(homeTop);
-      this._syncMobileSheetMap({ fit: true });
-      return;
-    }
 
     const anchors = this._refreshAnchors();
     if (!anchors) return;
@@ -578,22 +561,20 @@ export class FrameDockController {
   }
 
   /**
-   * Pack map + demo + Path Finder + subtitle above the home frame.
-   * Full readable type (never scaled down). All five gaps match the slightly
-   * larger sentence→frame gap; leftover band height grows the map.
-   * @param {number} frameTopPx Dock top in main coords
+   * Pack map + demo + Path Finder into the band above a raised prompt (3/4 snap).
+   * Equal padding: menu → map → DEMO → Path Finder → subtitle → frame.
+   * @param {number} frameTopPx Dock top in main coords (mobile may paint slightly lower)
    */
   _applyOpenHomeCompact(frameTopPx) {
     if (!this.mainEl) return;
     const sectionGap = measureCssVarLength("--v2-home-section-gap") || 20;
-    const gap = sectionGap + 8;
-    const minMap = 180;
     const mainTop = this.mainEl.getBoundingClientRect().top;
     const paintedTop = this.frameEl.getBoundingClientRect().top - mainTop;
     const frameEdge = Number.isFinite(paintedTop) && paintedTop > 0 ? paintedTop : frameTopPx;
     const headerH = this._mobileMode
       ? measureCssVarLength("--v2-mobile-header-h") || 56
       : measureCssVarLength("--v2-map-graph-top-pad") || 16;
+    /* Band starts under the menu bar. */
     const bandTop = headerH;
     const total = Math.max(96, frameEdge - bandTop);
     const kicker = document.getElementById("frame-kicker");
@@ -602,25 +583,50 @@ export class FrameDockController {
     const sub = kicker?.querySelector(".v2-kicker-sub");
 
     document.body.dataset.homeSnap = "three-quarter";
-    document.documentElement.style.setProperty("--v2-home-compact-scale", "1");
-    document.documentElement.style.setProperty("--v2-home-compact-gap", `${gap}px`);
-    document.documentElement.style.setProperty("--v2-home-compact-prompt-gap", `${gap}px`);
-    document.documentElement.style.setProperty("--v2-kicker-top", `${bandTop}px`);
-    document.documentElement.style.setProperty("--v2-kicker-reserve", "200px");
-    document.documentElement.style.setProperty("--v2-open-compact-kicker-h", "200px");
-    void kicker?.offsetHeight;
 
-    const demoH = Math.ceil(demo?.getBoundingClientRect().height || 16);
-    const brandH = Math.ceil(brand?.getBoundingClientRect().height || 24);
-    const subH = Math.ceil(sub?.getBoundingClientRect().height || 36);
-    const textH = demoH + brandH + subH;
-    const mapH = Math.max(minMap, total - textH - gap * 5);
+    /*
+     * 4 blocks + 5 pads (menu→map, map→demo, demo→brand, brand→sub, sub→frame).
+     * Pads 1–4 stay equal; sub→frame gets a little extra air before the prompt.
+     * Shrink type until the map slot stays usable.
+     */
+    const promptExtra = 10;
+    const minMap = 160;
+    let scale = Math.max(0.55, Math.min(1, total / 320));
+    let gap = sectionGap;
+    let textH = 0;
+    let mapH = minMap;
+    for (let i = 0; i < 10; i += 1) {
+      document.documentElement.style.setProperty("--v2-home-compact-scale", String(scale));
+      document.documentElement.style.setProperty("--v2-home-compact-gap", `${gap}px`);
+      document.documentElement.style.setProperty("--v2-kicker-top", `${bandTop}px`);
+      document.documentElement.style.setProperty("--v2-kicker-reserve", "160px");
+      document.documentElement.style.setProperty("--v2-open-compact-kicker-h", "160px");
+      void kicker?.offsetHeight;
+      const demoH = Math.ceil(demo?.getBoundingClientRect().height || 14);
+      const brandH = Math.ceil(brand?.getBoundingClientRect().height || 18);
+      const subH = Math.ceil(sub?.getBoundingClientRect().height || 22);
+      textH = demoH + brandH + subH;
+      const free = Math.max(0, total - textH);
+      const extra = Math.min(promptExtra, Math.max(0, free - minMap - 6 * 5));
+      gap = Math.max(6, Math.min(sectionGap, Math.floor((free - extra) / 5)));
+      mapH = free - gap * 5 - extra;
+      if (mapH < minMap) {
+        gap = Math.max(6, Math.floor((free - minMap - extra) / 5));
+        mapH = Math.max(120, free - gap * 5 - extra);
+      }
+      if ((mapH >= minMap && gap >= Math.min(12, sectionGap)) || scale <= 0.55) break;
+      scale = Math.max(0.55, scale - 0.05);
+    }
+
+    const finalExtra = Math.min(promptExtra, Math.max(0, total - textH - mapH - gap * 5));
+    /* demo + gap + brand + gap + sub */
     const kickerH = textH + gap * 2;
     const mapTop = bandTop + gap;
-    const kickerTop = Math.min(mapTop + mapH + gap, frameEdge - gap - kickerH);
+    const kickerTop = Math.min(mapTop + mapH + gap, frameEdge - (gap + finalExtra) - kickerH);
 
+    document.documentElement.style.setProperty("--v2-home-compact-scale", String(scale));
     document.documentElement.style.setProperty("--v2-home-compact-gap", `${gap}px`);
-    document.documentElement.style.setProperty("--v2-home-compact-prompt-gap", `${gap}px`);
+    document.documentElement.style.setProperty("--v2-home-compact-prompt-gap", `${gap + finalExtra}px`);
     document.documentElement.style.setProperty("--v2-open-compact-map-top", `${mapTop}px`);
     document.documentElement.style.setProperty("--v2-open-compact-map-h", `${mapH}px`);
     document.documentElement.style.setProperty("--v2-open-compact-kicker-h", `${kickerH}px`);
@@ -725,16 +731,6 @@ export class FrameDockController {
         this.syncMobileKeyboard();
         return;
       }
-      const openHome =
-        document.body.dataset.phase === "open" && !this._mobileChatSheet;
-      if (openHome) {
-        const target = this._openHomeSnapTarget(this.activeSnap, anchors);
-        this._applyMobileSnapClasses(this.activeSnap);
-        this._applyTop(target, { snap: this.activeSnap });
-        if (this.activeSnap === SNAP.MOBILE_COLLAPSED) this._applyOpenHomeCompact(target);
-        else this._clearOpenHomeCompact();
-        return;
-      }
       this.growForContent();
       this._applyTop(clampTop(this._topPx, anchors), { snap: this.activeSnap });
       return;
@@ -812,13 +808,9 @@ export class FrameDockController {
     const dy = this._pendingClientY - this._pointer.startY;
     const next = clampTop(this._pointer.startTop + dy, this._anchors);
     this._applyTop(next, { layout: false });
-    if (this._mobileMode) {
+    if (this._mobileMode && this._mobileChatSheet) {
       const anchors = this._anchors;
-      const openHome =
-        document.body.dataset.phase === "open" && !this._mobileChatSheet;
-      const readingTop = openHome
-        ? this._openHomeTop ?? this._ensureOpenHomeTop(anchors)
-        : anchors.readingTop ?? anchors.collapsedTop;
+      const readingTop = anchors.readingTop ?? anchors.collapsedTop;
       const expandedTop = anchors.expandedTop ?? anchors.topLock;
       const mapFocusTop = anchors.mapFocusTop ?? anchors.typingTop;
       const midExpandRead = (expandedTop + readingTop) / 2;
@@ -830,7 +822,7 @@ export class FrameDockController {
       } else {
         this._applyMobileSnapClasses(SNAP.MOBILE_FOCUS);
       }
-      if (this._mobileChatSheet || openHome) this._syncMobileSheetMap();
+      this._syncMobileSheetMap();
     }
   }
 
@@ -926,20 +918,18 @@ export class FrameDockController {
     let target;
 
     if (this._mobileMode && !this._mobileChatSheet) {
-      /*
-       * Open home snaps (stay put — do not remap collapsed back to home):
-       * expanded = under menu, home = ~3/4 down, collapsed = bottom entry strip.
-       */
-      const homeTop = this._ensureOpenHomeTop(anchors);
+      /* Open home: focus = landing under kicker, collapsed = 3/4 (25vh), expanded = under menu. */
       const openAnchors = {
         ...anchors,
-        readingTop: homeTop,
-        collapsedTop: homeTop,
-        typingTop: anchors.mapFocusTop,
-        mapFocusTop: anchors.mapFocusTop
+        typingTop: anchors.homePromptTop,
+        mapFocusTop: anchors.homePromptTop
       };
       snap = resolveMobileSnap(this._topPx, velocityY, openAnchors);
-      target = this._openHomeSnapTarget(snap, anchors);
+      target = {
+        [SNAP.MOBILE_EXPANDED]: anchors.expandedTop ?? anchors.topLock,
+        [SNAP.MOBILE_COLLAPSED]: anchors.readingTop ?? anchors.collapsedTop,
+        [SNAP.MOBILE_FOCUS]: anchors.homePromptTop ?? anchors.mapFocusTop
+      }[snap];
       this._applyMobileSnapClasses(snap);
     } else if (this._mobileMode) {
       snap = resolveMobileSnap(this._topPx, velocityY, anchors);
@@ -951,6 +941,7 @@ export class FrameDockController {
       this._applyMobileSnapClasses(snap);
     } else {
       snap = resolveSnap(this._topPx, velocityY, anchors);
+      /* Open home BOTTOM = default landing; HOME = 3/4 sheet at 25vh. */
       if (openHome && snap === SNAP.BOTTOM) {
         this.enterOpenLayout();
         this.frameEl.dispatchEvent(new CustomEvent("dock-settled", { bubbles: true }));
@@ -965,14 +956,17 @@ export class FrameDockController {
 
     this.activeSnap = snap;
 
-    const homeSnap = openHome && snap === SNAP.MOBILE_COLLAPSED;
-    const clearHomePack =
-      openHome && (snap === SNAP.MOBILE_FOCUS || snap === SNAP.MOBILE_EXPANDED);
+    /* Only the 3/4 sheet packs the home stack; top/expanded covers the map. */
+    const compactSnaps = snap === SNAP.HOME || snap === SNAP.MOBILE_COLLAPSED;
+    const landingSnaps = snap === SNAP.MOBILE_FOCUS || snap === SNAP.BOTTOM;
 
     const afterSettle = () => {
-      if (homeSnap) {
+      if (openHome && compactSnaps) {
         this._applyOpenHomeCompact(this._topPx);
-      } else if (clearHomePack) {
+      } else if (openHome && landingSnaps && this._mobileMode && !this._mobileChatSheet) {
+        /* Landing / focus: keep the short packed prompt strip under the titles. */
+        this._applyOpenHomePromptStrip(this._topPx);
+      } else if (openHome && landingSnaps) {
         this._clearOpenHomeCompact();
       }
       if (this._mobileMode) this._syncMobileSheetMap({ fit: true });
@@ -985,9 +979,9 @@ export class FrameDockController {
         onTick: this._mobileMode
           ? () => {
               this._syncMobileSheetMap();
-              if (homeSnap) this._applyOpenHomeCompact(this._topPx);
+              if (openHome && compactSnaps) this._applyOpenHomeCompact(this._topPx);
             }
-          : homeSnap
+          : openHome && compactSnaps
             ? () => this._applyOpenHomeCompact(this._topPx)
             : undefined,
         onComplete: afterSettle
@@ -1000,23 +994,16 @@ export class FrameDockController {
 
   /** @param {typeof SNAP[keyof typeof SNAP]} snap */
   _applyMobileSnapClasses(snap) {
-    const openHome =
-      document.body.dataset.phase === "open" && !this._mobileChatSheet;
     const expanded = snap === SNAP.MOBILE_EXPANDED;
-    /* Open-home: COLLAPSED slot = user Home; FOCUS slot = user Collapsed strip. */
-    const home = openHome && snap === SNAP.MOBILE_COLLAPSED;
-    const collapsedStrip = snap === SNAP.MOBILE_FOCUS;
-    const reading = openHome ? home || expanded : snap === SNAP.MOBILE_COLLAPSED || expanded;
-    const floored = openHome
-      ? true
-      : this._mobileChatSheet && (expanded || snap === SNAP.MOBILE_COLLAPSED);
-    this.frameEl.classList.toggle("is-mobile-typing", collapsedStrip);
+    const reading = snap === SNAP.MOBILE_COLLAPSED || expanded;
+    const mapFocus = snap === SNAP.MOBILE_FOCUS;
+    const floored = this._mobileChatSheet && (expanded || snap === SNAP.MOBILE_COLLAPSED);
+    this.frameEl.classList.toggle("is-mobile-typing", mapFocus);
     this.frameEl.classList.toggle("is-mobile-reading", reading);
     this.frameEl.classList.toggle("is-mobile-expanded", expanded);
     this.frameEl.classList.toggle("is-mobile-sheet-floored", floored);
     document.body.classList.toggle("is-mobile-reading", reading);
     document.body.classList.toggle("is-mobile-expanded", expanded);
-    if (openHome) this.frameEl.style.removeProperty("height");
   }
 
   /**
@@ -1131,8 +1118,16 @@ export class FrameDockController {
       const bottomInset = measureCssVarLength("--v2-mobile-bottom-inset") || 0;
       const openHome =
         document.body.dataset.phase === "open" && !this._mobileChatSheet;
+      /*
+       * Open-home landing/3/4 prompt stays a short strip under the titles.
+       * Only floor-stretch for chat sheets (and open-home expanded/reading covers).
+       */
+      const openHomeSheet =
+        openHome &&
+        (this.frameEl.classList.contains("is-mobile-reading") ||
+          this.frameEl.classList.contains("is-mobile-expanded"));
       const floored =
-        openHome ||
+        openHomeSheet ||
         (this._mobileChatSheet &&
           (this.frameEl.classList.contains("is-mobile-sheet-floored") ||
             this.frameEl.classList.contains("is-mobile-reading") ||
@@ -1145,6 +1140,9 @@ export class FrameDockController {
       } else {
         this.frameEl.classList.remove("is-mobile-sheet-floored");
         this.frameEl.style.bottom = "auto";
+        if (openHome && this.frameEl.classList.contains("is-mobile-typing")) {
+          this.frameEl.style.height = `${measureMobileFrameChrome(this.frameEl)}px`;
+        }
       }
     } else {
       this.frameEl.style.top = `${topPx + this._timelineInsetPx()}px`;
