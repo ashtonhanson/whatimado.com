@@ -193,10 +193,10 @@ function computeOpenHomeBandPan(mapEl, gapPx, belowPadPx) {
    */
   const sectionGap = measureCssVarLength("--v2-home-section-gap") || 20;
   /*
-   * Phone: leave room under You's glow so NON ACTIVE DEMO MAP keeps the same
-   * section gap as demo → Path Finder → subtitle (not sitting on the node).
+   * Phone: leave room under You for aura/float so the node and spokes stay inside
+   * the stage, while DEMO keeps the same section gap as the title stack.
    */
-  const youGlowPad = MOBILE_MQ.matches ? 48 : 0;
+  const youGlowPad = MOBILE_MQ.matches ? 28 : 0;
   const bottom = demo
     ? textTop - sectionGap - youGlowPad
     : textTop - gapPx - belowPadPx;
@@ -217,14 +217,14 @@ function computeOpenHomeBandPan(mapEl, gapPx, belowPadPx) {
     }
   }
   if (!Number.isFinite(naturalPx) || naturalPx <= 0) naturalPx = 1;
-  /* Grow within the band only — never spill into the demo / Path Finder stack. */
-  const grow = MOBILE_MQ.matches ? 1.18 : (naturalPx + 15) / Math.max(1, naturalPx);
-  const maxFit = availablePx / naturalPx;
-  const fitted = Math.max(OPEN_HOME_ZOOM_MIN, Math.min(OPEN_HOME_ZOOM_MAX, maxFit));
-  const zoom = Math.max(
-    OPEN_HOME_ZOOM_MIN,
-    Math.min(OPEN_HOME_ZOOM_MAX, Math.min(maxFit, fitted * grow))
-  );
+  /*
+   * Grow within the band only — never force a min zoom above maxFit (that was
+   * clipping You and the lower spokes under overflow:hidden).
+   */
+  const grow = MOBILE_MQ.matches ? 1.08 : (naturalPx + 15) / Math.max(1, naturalPx);
+  const maxFit = availablePx / Math.max(1, naturalPx);
+  const desired = Math.min(OPEN_HOME_ZOOM_MAX, Math.max(OPEN_HOME_ZOOM_MIN, maxFit) * grow);
+  const zoom = Math.max(0.42, Math.min(maxFit, desired));
   const fittedPx = naturalPx * zoom;
   const graphTop = top + Math.max(0, availablePx - fittedPx) / 2;
   const yPrime = (graphTop - stageRect.top) * scaleY;

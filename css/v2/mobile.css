@@ -1037,6 +1037,17 @@
     line-height: 1.25;
   }
 
+  /* Short open-home prompt strip under the packed titles (not floor-stretched). */
+  body.v2-app[data-phase="open"] whatimado-frame.is-mobile-docked.is-mobile-typing:not(.is-mobile-sheet-floored):not(.is-mobile-reading) {
+    height: auto;
+    min-height: calc(var(--v2-composer-block-h, 3.5rem) + 1.35rem);
+  }
+
+  body.v2-app[data-phase="open"] whatimado-frame.is-mobile-docked.is-mobile-typing:not(.is-mobile-sheet-floored):not(.is-mobile-reading) .whatimado-frame__inner {
+    min-height: calc(var(--v2-composer-block-h, 3.5rem) + 1.35rem);
+    height: 100%;
+  }
+
   /* Beat open-home stage top / svg-h calc so the equal-pad band sticks. */
   body.v2-app[data-phase="open"][data-home-snap="three-quarter"]:not(.is-hero-dismissing) whatimado-map {
     transform: none;
@@ -1194,6 +1205,15 @@
   whatimado-frame.is-mobile-docked.is-mobile-keyboard .whatimado-frame__inner,
   body.is-mobile-keyboard-open whatimado-frame.is-mobile-docked .whatimado-frame__inner {
     border-top: none;
+  }
+
+  /* Open-home + keyboard: keep typed text painted white above the keys. */
+  body.v2-app[data-phase="open"].is-mobile-keyboard-open whatimado-frame.is-mobile-docked .whatimado-frame__composer-input,
+  body.v2-app[data-phase="open"] whatimado-frame.is-mobile-docked.is-mobile-keyboard .whatimado-frame__composer-input {
+    color: #fff !important;
+    caret-color: #fff !important;
+    -webkit-text-fill-color: #fff !important;
+    opacity: 1 !important;
   }
 
   whatimado-frame.is-mobile-docked::before,

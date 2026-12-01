@@ -13,6 +13,7 @@ import {
   mapDimStrength,
   measureAnchors,
   measureMobileAnchors,
+  measureMobileFrameChrome,
   resolveMobileSnap,
   resolveSnap
 } from "./anchors.js";
@@ -25,8 +26,8 @@ import {
   syncMobileFocusLift,
   syncMobileReadingMap,
   unpinMobileReadingMap
-} from "./mobile-focus-lift.js?v=20261130-home-fix3";
-import { clearKeyboardDock, syncMobileKeyboard } from "./mobile-keyboard.js?v=20261130-home-fix3";
+} from "./mobile-focus-lift.js?v=20261130-home-fix4";
+import { clearKeyboardDock, syncMobileKeyboard } from "./mobile-keyboard.js?v=20261130-home-fix4";
 import { measureCssVarLength } from "../layout/measure-css-var.js";
 
 export class FrameDockController {
@@ -244,7 +245,7 @@ export class FrameDockController {
     this.frameEl.classList.remove("is-gliding", "is-settling");
   }
 
-  /** Mobile home — draggable sheet decoupled from map/kicker */
+  /** Mobile home — short prompt strip under the title stack (not the floor strip). */
   enterMobileOpenLayout() {
     if (!this.mainEl || !this._isMobile()) return;
 
@@ -262,8 +263,16 @@ export class FrameDockController {
     document.documentElement.style.removeProperty("--v2-docked-frame-top");
     document.documentElement.style.removeProperty("--whatimado-frame-top");
     this.frameEl.style.removeProperty("top");
+    this.frameEl.style.removeProperty("bottom");
+    this.frameEl.style.removeProperty("height");
     this.frameEl.classList.add("is-docked", "is-mobile-docked");
-    this.frameEl.classList.remove("is-dragging", "is-animating", "is-gliding", "is-settling");
+    this.frameEl.classList.remove(
+      "is-dragging",
+      "is-animating",
+      "is-gliding",
+      "is-settling",
+      "is-mobile-sheet-floored"
+    );
     document.body.classList.remove("is-frame-dragging");
     this.frameEl.dataset.snap = SNAP.MOBILE_FOCUS;
     document.body.classList.remove("is-hero-dismissing");
@@ -276,12 +285,31 @@ export class FrameDockController {
       }
       /* A restored chat enters the sheet in the same frame; landing layout must not undo it. */
       if (!this._mobileChatSheet) {
-        /* Park the homepage prompt as a floored bottom strip so overflow:hidden cannot clip it. */
+        /*
+         * Homepage: CSS landing top (~32–38vh) with equal packing above a short
+         * prompt strip. Do not use the 25vh reading snap here — that crushes the
+         * map — and do not floor-stretch to the screen bottom.
+         */
         this.frameEl.classList.add("is-mobile-typing");
-        this.frameEl.classList.remove("is-mobile-reading", "is-mobile-expanded");
+        this.frameEl.classList.remove("is-mobile-reading", "is-mobile-expanded", "is-mobile-sheet-floored");
         document.body.classList.remove("is-mobile-reading", "is-mobile-expanded");
-        const openPromptTop = anchors.mapFocusTop ?? anchors.typingTop ?? anchors.homePromptTop;
-        this._applyTop(openPromptTop, { snap: SNAP.MOBILE_FOCUS });
+        const cssDefault = measureCssVarLength("--whatimado-frame-top-default");
+        const floorTop = anchors.mapFocusTop ?? anchors.typingTop ?? anchors.mainH - 120;
+        let openPromptTop =
+          cssDefault > 0 ? cssDefault : anchors.homePromptTop ?? anchors.readingTop ?? anchors.homeBase;
+        openPromptTop = Math.min(Math.max(openPromptTop, (anchors.readingTop ?? 0) + 64), floorTop - 48);
+        this._applyOpenHomePromptStrip(openPromptTop);
+        const packedMapH = measureCssVarLength("--v2-open-compact-map-h");
+        if (packedMapH > 0 && packedMapH < 160) {
+          openPromptTop = Math.min(floorTop - 48, openPromptTop + (160 - packedMapH));
+          this._applyOpenHomePromptStrip(openPromptTop);
+        }
+        /* Prefer section-sized equal gaps when the floor still has room. */
+        const packedGap = measureCssVarLength("--v2-home-compact-gap");
+        if (packedGap > 0 && packedGap < 14) {
+          openPromptTop = Math.min(floorTop - 48, openPromptTop + (14 - packedGap) * 5);
+          this._applyOpenHomePromptStrip(openPromptTop);
+        }
         unpinMobileReadingMap();
       }
       this._bindMobileViewportWatch();
@@ -290,6 +318,19 @@ export class FrameDockController {
         window.dispatchEvent(new Event("resize"));
       });
     });
+  }
+
+  /**
+   * Open-home prompt: short strip at frameTop, packed titles above, never floor-stretched.
+   * @param {number} frameTopPx
+   */
+  _applyOpenHomePromptStrip(frameTopPx) {
+    this._applyTop(frameTopPx, { snap: SNAP.MOBILE_FOCUS });
+    this.frameEl.classList.remove("is-mobile-sheet-floored");
+    this.frameEl.style.bottom = "auto";
+    const chromeH = measureMobileFrameChrome(this.frameEl);
+    this.frameEl.style.height = `${chromeH}px`;
+    this._applyOpenHomeCompact(frameTopPx);
   }
 
   /** After send — floor the composer, park at mid reading (sheet covers lower ¾) */
@@ -510,6 +551,7 @@ export class FrameDockController {
     document.body.removeAttribute("data-home-snap");
     document.documentElement.style.removeProperty("--v2-home-compact-scale");
     document.documentElement.style.removeProperty("--v2-home-compact-gap");
+    document.documentElement.style.removeProperty("--v2-home-compact-prompt-gap");
     document.documentElement.style.removeProperty("--v2-open-compact-kicker-top");
     document.documentElement.style.removeProperty("--v2-open-compact-kicker-h");
     document.documentElement.style.removeProperty("--v2-open-compact-map-h");
@@ -543,14 +585,17 @@ export class FrameDockController {
     document.body.dataset.homeSnap = "three-quarter";
 
     /*
-     * 4 blocks + 5 equal pads (menu→map, map→demo, demo→brand, brand→sub, sub→frame).
+     * 4 blocks + 5 pads (menu→map, map→demo, demo→brand, brand→sub, sub→frame).
+     * Pads 1–4 stay equal; sub→frame gets a little extra air before the prompt.
      * Shrink type until the map slot stays usable.
      */
-    let scale = Math.max(0.55, Math.min(1, total / 280));
+    const promptExtra = 10;
+    const minMap = 160;
+    let scale = Math.max(0.55, Math.min(1, total / 320));
     let gap = sectionGap;
     let textH = 0;
-    let mapH = 64;
-    for (let i = 0; i < 8; i += 1) {
+    let mapH = minMap;
+    for (let i = 0; i < 10; i += 1) {
       document.documentElement.style.setProperty("--v2-home-compact-scale", String(scale));
       document.documentElement.style.setProperty("--v2-home-compact-gap", `${gap}px`);
       document.documentElement.style.setProperty("--v2-kicker-top", `${bandTop}px`);
@@ -562,24 +607,26 @@ export class FrameDockController {
       const subH = Math.ceil(sub?.getBoundingClientRect().height || 22);
       textH = demoH + brandH + subH;
       const free = Math.max(0, total - textH);
-      gap = Math.max(6, Math.min(sectionGap, Math.floor(free / 5)));
-      mapH = free - gap * 5;
-      if (mapH < 56) {
-        mapH = Math.min(56, Math.max(48, free - gap * 5));
-        gap = Math.max(6, Math.floor((free - mapH) / 5));
-        mapH = Math.max(48, free - gap * 5);
+      const extra = Math.min(promptExtra, Math.max(0, free - minMap - 6 * 5));
+      gap = Math.max(6, Math.min(sectionGap, Math.floor((free - extra) / 5)));
+      mapH = free - gap * 5 - extra;
+      if (mapH < minMap) {
+        gap = Math.max(6, Math.floor((free - minMap - extra) / 5));
+        mapH = Math.max(120, free - gap * 5 - extra);
       }
-      if ((mapH >= 64 && gap >= Math.min(12, sectionGap)) || scale <= 0.55) break;
+      if ((mapH >= minMap && gap >= Math.min(12, sectionGap)) || scale <= 0.55) break;
       scale = Math.max(0.55, scale - 0.05);
     }
 
+    const finalExtra = Math.min(promptExtra, Math.max(0, total - textH - mapH - gap * 5));
     /* demo + gap + brand + gap + sub */
     const kickerH = textH + gap * 2;
     const mapTop = bandTop + gap;
-    const kickerTop = Math.min(mapTop + mapH + gap, frameEdge - gap - kickerH);
+    const kickerTop = Math.min(mapTop + mapH + gap, frameEdge - (gap + finalExtra) - kickerH);
 
     document.documentElement.style.setProperty("--v2-home-compact-scale", String(scale));
     document.documentElement.style.setProperty("--v2-home-compact-gap", `${gap}px`);
+    document.documentElement.style.setProperty("--v2-home-compact-prompt-gap", `${gap + finalExtra}px`);
     document.documentElement.style.setProperty("--v2-open-compact-map-top", `${mapTop}px`);
     document.documentElement.style.setProperty("--v2-open-compact-map-h", `${mapH}px`);
     document.documentElement.style.setProperty("--v2-open-compact-kicker-h", `${kickerH}px`);
@@ -916,13 +963,11 @@ export class FrameDockController {
     const afterSettle = () => {
       if (openHome && compactSnaps) {
         this._applyOpenHomeCompact(this._topPx);
+      } else if (openHome && landingSnaps && this._mobileMode && !this._mobileChatSheet) {
+        /* Landing / focus: keep the short packed prompt strip under the titles. */
+        this._applyOpenHomePromptStrip(this._topPx);
       } else if (openHome && landingSnaps) {
         this._clearOpenHomeCompact();
-        if (this._mobileMode && !this._mobileChatSheet) {
-          /* Restore landing kicker/map CSS band without restarting the whole open shell. */
-          document.documentElement.style.removeProperty("--v2-kicker-reserve");
-          document.documentElement.style.removeProperty("--whatimado-frame-top-default");
-        }
       }
       if (this._mobileMode) this._syncMobileSheetMap({ fit: true });
       this.frameEl.dispatchEvent(new CustomEvent("dock-settled", { bubbles: true }));
@@ -1071,18 +1116,17 @@ export class FrameDockController {
 
     if (this._mobileMode) {
       const bottomInset = measureCssVarLength("--v2-mobile-bottom-inset") || 0;
-      /* Open-home typing strip must floor so the absolute composer is not clipped by a 15px inner. */
       const openHome =
         document.body.dataset.phase === "open" && !this._mobileChatSheet;
-      const openHomePrompt =
-        openHome && this.frameEl.classList.contains("is-mobile-typing");
-      /* Open-home 3/4 + expanded are full sheets covering down to the safe-area floor. */
+      /*
+       * Open-home landing/3/4 prompt stays a short strip under the titles.
+       * Only floor-stretch for chat sheets (and open-home expanded/reading covers).
+       */
       const openHomeSheet =
         openHome &&
         (this.frameEl.classList.contains("is-mobile-reading") ||
           this.frameEl.classList.contains("is-mobile-expanded"));
       const floored =
-        openHomePrompt ||
         openHomeSheet ||
         (this._mobileChatSheet &&
           (this.frameEl.classList.contains("is-mobile-sheet-floored") ||
@@ -1092,9 +1136,13 @@ export class FrameDockController {
       if (floored) {
         this.frameEl.classList.add("is-mobile-sheet-floored");
         this.frameEl.style.bottom = `${bottomInset}px`;
+        this.frameEl.style.removeProperty("height");
       } else {
         this.frameEl.classList.remove("is-mobile-sheet-floored");
         this.frameEl.style.bottom = "auto";
+        if (openHome && this.frameEl.classList.contains("is-mobile-typing")) {
+          this.frameEl.style.height = `${measureMobileFrameChrome(this.frameEl)}px`;
+        }
       }
     } else {
       this.frameEl.style.top = `${topPx + this._timelineInsetPx()}px`;

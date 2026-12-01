@@ -1,6 +1,6 @@
 import { SNAP } from "./constants.js";
 import { measureCssVarLength, measureKeyboardInset } from "../layout/measure-css-var.js";
-import { syncMobileFocusLift, syncMobileReadingMap } from "./mobile-focus-lift.js?v=20261130-home-fix3";
+import { syncMobileFocusLift, syncMobileReadingMap } from "./mobile-focus-lift.js?v=20261130-home-fix4";
 
 /** Minimum sheet height (drag rail + composer) so the prompt cannot collapse away. */
 const MIN_KEYBOARD_SHEET_H = 132;
@@ -68,16 +68,14 @@ export function syncMobileKeyboard(controller) {
     controller.frameEl.style.removeProperty("transform");
 
     /*
-     * Freeze top for chat reading and open-home 3/4 sheets.
-     * Open-home landing strip (typing at the floor) must bottom-dock above the
-     * keys — freezing its near-bottom top collapses the sheet and hides typed text.
+     * Chat reading / expanded: freeze top, raise bottom above the keys.
+     * Open-home prompt strip: bottom-dock above the keys (top:auto) and drop any
+     * fixed height so typed text stays visible in the composer.
      */
     const openHomeRaised =
       openHome &&
-      (document.body.dataset.homeSnap === "three-quarter" ||
-        controller.frameEl.classList.contains("is-mobile-reading") ||
+      (controller.frameEl.classList.contains("is-mobile-reading") ||
         controller.frameEl.classList.contains("is-mobile-expanded") ||
-        controller.activeSnap === SNAP.MOBILE_COLLAPSED ||
         controller.activeSnap === SNAP.MOBILE_EXPANDED);
     if (chatReading || openHomeRaised || (!typing && controller._mobileChatSheet)) {
       if (!Number.isFinite(controller._keyboardFrozenTop)) {
@@ -93,6 +91,10 @@ export function syncMobileKeyboard(controller) {
     } else {
       controller._keyboardFrozenTop = null;
       controller.frameEl.style.removeProperty("top");
+      if (openHome && typing) {
+        controller.frameEl.style.removeProperty("height");
+        controller.frameEl.classList.remove("is-mobile-sheet-floored");
+      }
     }
 
     document.body.classList.add("is-mobile-keyboard-open");
@@ -154,15 +156,24 @@ export function clearKeyboardDock(controller, { keepFocusLayout = false } = {}) 
   const anchors = controller._refreshAnchors();
   if (!anchors) return;
 
+  const openHome =
+    document.body.dataset.phase === "open" && !controller._mobileChatSheet;
+  const cssDefault = measureCssVarLength("--whatimado-frame-top-default");
+  const openLandingTop =
+    cssDefault > 0 ? cssDefault : anchors.homePromptTop ?? anchors.readingTop;
   const target = {
     [SNAP.MOBILE_EXPANDED]: anchors.expandedTop ?? anchors.topLock,
     [SNAP.MOBILE_COLLAPSED]: anchors.readingTop ?? anchors.collapsedTop,
     [SNAP.MOBILE_FOCUS]: controller._mobileChatSheet
       ? anchors.mapFocusTop ?? anchors.typingTop
-      : anchors.homePromptTop
-  }[controller.activeSnap] ?? anchors.homePromptTop;
+      : openLandingTop
+  }[controller.activeSnap] ?? openLandingTop;
 
-  controller._applyTop(target, { snap: controller.activeSnap });
+  if (openHome && typeof controller._applyOpenHomePromptStrip === "function") {
+    controller._applyOpenHomePromptStrip(target);
+  } else {
+    controller._applyTop(target, { snap: controller.activeSnap });
+  }
   if (!keepFocusLayout) syncMobileFocusLift(controller);
   if (controller._mobileChatSheet) syncMobileReadingMap(controller);
 }
