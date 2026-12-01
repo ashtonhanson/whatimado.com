@@ -1,6 +1,6 @@
 import { SNAP } from "./constants.js";
 import { measureCssVarLength, measureKeyboardInset } from "../layout/measure-css-var.js";
-import { syncMobileFocusLift, syncMobileReadingMap } from "./mobile-focus-lift.js?v=20261130-home-fix4";
+import { syncMobileFocusLift, syncMobileReadingMap } from "./mobile-focus-lift.js?v=20261130-home-fix5";
 
 /** Minimum sheet height (drag rail + composer) so the prompt cannot collapse away. */
 const MIN_KEYBOARD_SHEET_H = 132;
@@ -66,18 +66,23 @@ export function syncMobileKeyboard(controller) {
     /* bottom already tracks visualViewport; do not translateY(offsetTop) — that
      * pushed the fixed sheet below the visible area and hid the prompt. */
     controller.frameEl.style.removeProperty("transform");
+    controller.frameEl.style.removeProperty("height");
 
     /*
-     * Chat reading / expanded: freeze top, raise bottom above the keys.
-     * Open-home prompt strip: bottom-dock above the keys (top:auto) and drop any
-     * fixed height so typed text stays visible in the composer.
+     * Freeze the sheet top for home / expanded / chat reading so snap positions
+     * stay put while only the bottom rises above the keys. The collapsed bottom
+     * strip bottom-docks (top:auto) so the entry box stays usable.
      */
-    const openHomeRaised =
-      openHome &&
-      (controller.frameEl.classList.contains("is-mobile-reading") ||
-        controller.frameEl.classList.contains("is-mobile-expanded") ||
-        controller.activeSnap === SNAP.MOBILE_EXPANDED);
-    if (chatReading || openHomeRaised || (!typing && controller._mobileChatSheet)) {
+    const freezeTop =
+      chatReading ||
+      (openHome &&
+        (controller.activeSnap === SNAP.MOBILE_COLLAPSED ||
+          controller.activeSnap === SNAP.MOBILE_EXPANDED ||
+          controller.frameEl.classList.contains("is-mobile-reading") ||
+          controller.frameEl.classList.contains("is-mobile-expanded"))) ||
+      (!typing && controller._mobileChatSheet);
+
+    if (freezeTop) {
       if (!Number.isFinite(controller._keyboardFrozenTop)) {
         const styled = Number.parseFloat(controller.frameEl.style.top);
         const currentTop = Number.isFinite(styled)
@@ -91,14 +96,9 @@ export function syncMobileKeyboard(controller) {
     } else {
       controller._keyboardFrozenTop = null;
       controller.frameEl.style.removeProperty("top");
-      if (openHome && typing) {
-        controller.frameEl.style.removeProperty("height");
-        controller.frameEl.classList.remove("is-mobile-sheet-floored");
-      }
     }
 
     document.body.classList.add("is-mobile-keyboard-open");
-    /* Focus lift is a no-op for chat / open-home sheets (map frozen); still lock scroll. */
     syncMobileFocusLift(controller);
     return;
   }
@@ -158,21 +158,23 @@ export function clearKeyboardDock(controller, { keepFocusLayout = false } = {}) 
 
   const openHome =
     document.body.dataset.phase === "open" && !controller._mobileChatSheet;
-  const cssDefault = measureCssVarLength("--whatimado-frame-top-default");
-  const openLandingTop =
-    cssDefault > 0 ? cssDefault : anchors.homePromptTop ?? anchors.readingTop;
-  const target = {
-    [SNAP.MOBILE_EXPANDED]: anchors.expandedTop ?? anchors.topLock,
-    [SNAP.MOBILE_COLLAPSED]: anchors.readingTop ?? anchors.collapsedTop,
-    [SNAP.MOBILE_FOCUS]: controller._mobileChatSheet
-      ? anchors.mapFocusTop ?? anchors.typingTop
-      : openLandingTop
-  }[controller.activeSnap] ?? openLandingTop;
+  const snap = controller.activeSnap;
+  const target = openHome
+    ? controller._openHomeSnapTarget?.(snap, anchors) ??
+      anchors.readingTop ??
+      anchors.homePromptTop
+    : {
+        [SNAP.MOBILE_EXPANDED]: anchors.expandedTop ?? anchors.topLock,
+        [SNAP.MOBILE_COLLAPSED]: anchors.readingTop ?? anchors.collapsedTop,
+        [SNAP.MOBILE_FOCUS]: anchors.mapFocusTop ?? anchors.typingTop
+      }[snap] ?? anchors.homePromptTop;
 
-  if (openHome && typeof controller._applyOpenHomePromptStrip === "function") {
-    controller._applyOpenHomePromptStrip(target);
-  } else {
-    controller._applyTop(target, { snap: controller.activeSnap });
+  controller._applyMobileSnapClasses?.(snap);
+  controller._applyTop(target, { snap });
+  if (openHome && snap === SNAP.MOBILE_COLLAPSED) {
+    controller._applyOpenHomeCompact?.(target);
+  } else if (openHome) {
+    controller._clearOpenHomeCompact?.();
   }
   if (!keepFocusLayout) syncMobileFocusLift(controller);
   if (controller._mobileChatSheet) syncMobileReadingMap(controller);

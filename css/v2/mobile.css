@@ -1019,33 +1019,23 @@
     transform: none;
   }
 
+  /* Home pack: keep full readable sizes — never shrink type to fit. */
   body.v2-app[data-phase="open"][data-home-snap="three-quarter"] .v2-kicker-demo {
     margin: 0 0 var(--v2-home-compact-gap, 1.25rem);
-    font-size: calc(1rem * var(--v2-home-compact-scale, 1));
-    line-height: 1.15;
+    font-size: 1rem;
+    line-height: 1.2;
   }
 
   body.v2-app[data-phase="open"][data-home-snap="three-quarter"] .v2-kicker-brand {
     margin: 0;
-    font-size: calc(clamp(1.23rem, 5.7vw, 1.58rem) * var(--v2-home-compact-scale, 1));
-    line-height: 1.15;
+    font-size: clamp(1.23rem, 5.7vw, 1.58rem);
+    line-height: 1.2;
   }
 
   body.v2-app[data-phase="open"][data-home-snap="three-quarter"] .v2-kicker-sub {
     margin: var(--v2-home-compact-gap, 1.25rem) auto 0;
-    font-size: calc(clamp(0.72rem, 3.2vw, 0.84rem) * var(--v2-home-compact-scale, 1));
-    line-height: 1.25;
-  }
-
-  /* Short open-home prompt strip under the packed titles (not floor-stretched). */
-  body.v2-app[data-phase="open"] whatimado-frame.is-mobile-docked.is-mobile-typing:not(.is-mobile-sheet-floored):not(.is-mobile-reading) {
-    height: auto;
-    min-height: calc(var(--v2-composer-block-h, 3.5rem) + 1.35rem);
-  }
-
-  body.v2-app[data-phase="open"] whatimado-frame.is-mobile-docked.is-mobile-typing:not(.is-mobile-sheet-floored):not(.is-mobile-reading) .whatimado-frame__inner {
-    min-height: calc(var(--v2-composer-block-h, 3.5rem) + 1.35rem);
-    height: 100%;
+    font-size: clamp(0.72rem, 3.2vw, 0.84rem);
+    line-height: 1.4;
   }
 
   /* Beat open-home stage top / svg-h calc so the equal-pad band sticks. */
@@ -1399,12 +1389,16 @@
     z-index: 40;
   }
 
-  body.is-mobile-keyboard-open .v2-rail-brand {
-    pointer-events: none;
+  /* Keep the whatimado logo visible while the keyboard / composer is focused. */
+  body.is-mobile-keyboard-open .v2-rail-brand,
+  body.is-mobile-composer-focus .v2-rail-brand {
+    pointer-events: auto;
+    opacity: 1;
   }
 
-  body.is-mobile-keyboard-open .v2-brand-word {
-    opacity: 0;
+  body.is-mobile-keyboard-open .v2-brand-word,
+  body.is-mobile-composer-focus .v2-brand-word {
+    opacity: 1;
   }
 
   whatimado-frame.is-mobile-docked .whatimado-frame__composer-input {
