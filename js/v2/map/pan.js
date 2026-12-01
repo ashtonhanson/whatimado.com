@@ -192,8 +192,13 @@ function computeOpenHomeBandPan(mapEl, gapPx, belowPadPx) {
    * demo → Path Finder. Without it, keep the older You → hero clearance stack.
    */
   const sectionGap = measureCssVarLength("--v2-home-section-gap") || 20;
+  /*
+   * Phone: leave room under You's glow so NON ACTIVE DEMO MAP keeps the same
+   * section gap as demo → Path Finder → subtitle (not sitting on the node).
+   */
+  const youGlowPad = MOBILE_MQ.matches ? 48 : 0;
   const bottom = demo
-    ? textTop - sectionGap
+    ? textTop - sectionGap - youGlowPad
     : textTop - gapPx - belowPadPx;
 
   const dots = getNodeBounds(mapEl);
@@ -213,7 +218,7 @@ function computeOpenHomeBandPan(mapEl, gapPx, belowPadPx) {
   }
   if (!Number.isFinite(naturalPx) || naturalPx <= 0) naturalPx = 1;
   /* Grow within the band only — never spill into the demo / Path Finder stack. */
-  const grow = MOBILE_MQ.matches ? 1.32 : (naturalPx + 15) / Math.max(1, naturalPx);
+  const grow = MOBILE_MQ.matches ? 1.18 : (naturalPx + 15) / Math.max(1, naturalPx);
   const maxFit = availablePx / naturalPx;
   const fitted = Math.max(OPEN_HOME_ZOOM_MIN, Math.min(OPEN_HOME_ZOOM_MAX, maxFit));
   const zoom = Math.max(

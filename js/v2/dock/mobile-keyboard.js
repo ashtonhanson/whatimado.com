@@ -1,6 +1,6 @@
 import { SNAP } from "./constants.js";
 import { measureCssVarLength, measureKeyboardInset } from "../layout/measure-css-var.js";
-import { syncMobileFocusLift, syncMobileReadingMap } from "./mobile-focus-lift.js";
+import { syncMobileFocusLift, syncMobileReadingMap } from "./mobile-focus-lift.js?v=20261130-home-fix3";
 
 /** Minimum sheet height (drag rail + composer) so the prompt cannot collapse away. */
 const MIN_KEYBOARD_SHEET_H = 132;
@@ -68,10 +68,18 @@ export function syncMobileKeyboard(controller) {
     controller.frameEl.style.removeProperty("transform");
 
     /*
-     * Freeze sheet top for chat reading AND open home. Dropping top on open home
-     * collapsed the 3/4 landing sheet and hid the caret/typed text under the keys.
+     * Freeze top for chat reading and open-home 3/4 sheets.
+     * Open-home landing strip (typing at the floor) must bottom-dock above the
+     * keys — freezing its near-bottom top collapses the sheet and hides typed text.
      */
-    if (chatReading || openHome || (!typing && controller._mobileChatSheet)) {
+    const openHomeRaised =
+      openHome &&
+      (document.body.dataset.homeSnap === "three-quarter" ||
+        controller.frameEl.classList.contains("is-mobile-reading") ||
+        controller.frameEl.classList.contains("is-mobile-expanded") ||
+        controller.activeSnap === SNAP.MOBILE_COLLAPSED ||
+        controller.activeSnap === SNAP.MOBILE_EXPANDED);
+    if (chatReading || openHomeRaised || (!typing && controller._mobileChatSheet)) {
       if (!Number.isFinite(controller._keyboardFrozenTop)) {
         const styled = Number.parseFloat(controller.frameEl.style.top);
         const currentTop = Number.isFinite(styled)

@@ -44,7 +44,7 @@ import {
   separateHomeTitles,
   trailNodeIds,
   wrapMapLabel
-} from "../../map/callouts.js?v=20261130-home-type3";
+} from "../../map/callouts.js?v=20261130-home-fix3";
 import { segmentVerticalSpines } from "../../map/spines.js";
 import {
   clientToSvg,
@@ -60,7 +60,7 @@ import {
   chatFollowCenterX,
   computeTimelineFrameFit,
   isOpenHomePhase
-} from "../../map/pan.js?v=20261130-home-type3";
+} from "../../map/pan.js?v=20261130-home-fix3";
 
 /** How long the camera eases into a snap or crosshair home. */
 const CAMERA_EASE_MS = 360;
@@ -3641,6 +3641,16 @@ export class WhatimadoMap extends HTMLElement {
           separateHomeTitles(items, dots, space.bounds, HOME_TITLE_GAP_PX, space.obstacles, space.drift, {
             aboveOnly: true
           });
+          /* YOU must stay centered above its own dot — never slide into the spokes. */
+          const you = items.find((item) => item.kind === "start");
+          if (you) {
+            you.hidden = false;
+            you.side = "above";
+            you.left = you.nx - you.w / 2;
+            /* No descent nudge — that was seating the word on the yellow node. */
+            you.top = you.ny - (you.nr || 6) - Math.max(HOME_TITLE_GAP_PX, 10) - you.h;
+            you.group.classList.remove("is-label-crowded");
+          }
           items.forEach((item) => {
             if (item.hidden) item.group.classList.add("is-label-crowded");
           });

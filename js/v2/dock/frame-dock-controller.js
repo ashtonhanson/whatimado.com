@@ -25,8 +25,8 @@ import {
   syncMobileFocusLift,
   syncMobileReadingMap,
   unpinMobileReadingMap
-} from "./mobile-focus-lift.js?v=20261130-home-type3";
-import { clearKeyboardDock, syncMobileKeyboard } from "./mobile-keyboard.js?v=20261130-home-type3";
+} from "./mobile-focus-lift.js?v=20261130-home-fix3";
+import { clearKeyboardDock, syncMobileKeyboard } from "./mobile-keyboard.js?v=20261130-home-fix3";
 import { measureCssVarLength } from "../layout/measure-css-var.js";
 
 export class FrameDockController {

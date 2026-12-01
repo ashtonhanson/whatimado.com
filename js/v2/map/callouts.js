@@ -82,19 +82,23 @@ export function separateHomeTitles(items, dots, bounds = null, gap = 5, obstacle
     const current = { side: item.side || "above", left: item.left, top: item.top };
     const outward = item.nx < cx ? [left, right] : [right, left];
     /* Prefer sliding outward first so fan titles clear Mission without stacking on it. */
-    const nudgeXs = aboveOnly
-      ? item.nx < cx
-        ? [0, -8, -16, -24, -32, -40, 8, 16, 24]
-        : [0, 8, 16, 24, 32, 40, -8, -16, -24]
-      : [0, 6, -6, 12, -12];
+    /* YOU stays centered on its dot — sideways nudges made it look untethered on mobile. */
+    const nudgeXs =
+      aboveOnly && item.kind === "start"
+        ? [0]
+        : aboveOnly
+          ? item.nx < cx
+            ? [0, -8, -16, -24, -32, -40, 8, 16, 24]
+            : [0, 8, 16, 24, 32, 40, -8, -16, -24]
+          : [0, 6, -6, 12, -12];
     const nudged = (spot) => nudgeXs.map((dx) => ({ ...spot, left: spot.left + dx }));
     /* aboveOnly may lift a little (still above) when the fan is tight — keep lifts small so titles stay near their dots. */
     const aboveVariants = aboveOnly
       ? [0, 6, 12].flatMap((lift) => nudged({ ...above, top: above.top - lift }))
       : nudged(above);
-    /* Landing (aboveOnly): every title stays above its dot, matching desktop. */
+    /* Landing (aboveOnly): every title stays above its dot — never fall back to a below seat. */
     const candidates = aboveOnly
-      ? [...aboveVariants, current]
+      ? aboveVariants
       : item.kind === "start"
         ? [current, ...nudged(above), right, left]
         : item.kicker
@@ -335,9 +339,24 @@ export function placeTitlesRoadmapStyle(items, bounds = null, gap = 5, { pathsRi
     stackRightTitles(right);
   }
   right.forEach((item) => stepRightPastDots(item, items, gap));
-  /* Spokes fan out above You, so its title drops below the dot when one sits in the way. */
+  /*
+   * Homepage / ghost constellation: YOU always stays centered above its dot.
+   * Dropping it below put the word on the demo label and made it look untethered.
+   */
   const you = items.find((item) => item.kind === "start");
   if (!you) return;
+  const openHomeYou = items.every(
+    (item) =>
+      item.kind === "start" ||
+      String(item.nodeId || "").startsWith("ghost-") ||
+      String(item.nodeId || "").startsWith("option-")
+  );
+  if (openHomeYou) {
+    you.side = "above";
+    you.left = you.nx - you.w / 2;
+    you.top = you.ny - (you.nr || 6) - gap - you.h + Math.min(you.descent || 0, 2);
+    return;
+  }
   const midY = you.top + you.h / 2;
   const blocked = items.some((other) => {
     if (other === you) return false;
