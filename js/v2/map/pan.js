@@ -163,6 +163,66 @@ const OPEN_HOME_ZOOM_MIN = 0.6;
 const OPEN_HOME_ZOOM_MAX = 2.3;
 
 /**
+ * Phone home type group camera. True uniform SVG paint scale (`meet`), zoom limited by width so
+ * STABILIZE / EXPLORE stay on screen, graph top pinned one group pad under the menu.
+ * Nothing here depends on the kicker or stage height, so the frame-dock controller can ask
+ * where the YOU aura will land (predictOpenHomeAuraBottom) and place the type group under it.
+ * @param {import("../components/whatimado-map/index.js").WhatimadoMap} mapEl
+ * @param {DOMRect} stageRect
+ * @param {{ minY: number, cx: number }} dots
+ */
+function openHomeGroupFit(mapEl, stageRect, dots) {
+  const svg = mapEl._svg || mapEl.querySelector(".whatimado-map__svg");
+  const box = svg?.viewBox?.baseVal;
+  const vbW = box?.width > 0 ? box.width : VIEW_W;
+  const vbH = box?.height > 0 ? box.height : VIEW_H;
+  const k = Math.min(stageRect.width / vbW, stageRect.height / vbH);
+  const offY = Math.max(0, stageRect.height - vbH * k) / 2;
+  const live = (mapEl._liveNodes || []).filter((n) => n.type !== "goal");
+  const xs = live.map((n) => n.x * VIEW_W);
+  const ys = live.map((n) => n.y * VIEW_H);
+  const spanX = Math.max(1, Math.max(...xs) - Math.min(...xs));
+  /* Dot centres keep 30px each side so the outer labels stay visible. */
+  const sideMargin = 30;
+  const widthFit = Math.max(0.1, stageRect.width - 2 * sideMargin) / (spanX * k);
+  const zoom = Math.max(0.3, Math.min(widthFit, 1.1));
+  /* Menu -> Mission / Next Step titles is one group pad; titles ride ~19px above the top dots. */
+  const pad = measureCssVarLength("--v2-home-group-pad") || 16;
+  const railBottom = document.querySelector(".v2-rail-brand")?.getBoundingClientRect().bottom || 0;
+  const controlsBottom = document.querySelector(".v2-mobile-header-controls")?.getBoundingClientRect().bottom || 0;
+  const menuBottom = Math.max(railBottom, controlsBottom, measureCssVarLength("--v2-mobile-header-h") || 56);
+  const labelStack = 19;
+  const top = menuBottom + pad + labelStack;
+  const youCenter = top + zoom * k * (Math.max(...ys) - dots.minY);
+  /* Node body is ~29.5px tall at zoom 1 on a 362px stage; the aura reaches ~1.1 body heights below centre. */
+  const bodyH = 29.5 * zoom * (k / 0.4535);
+  return { k, offY, zoom, top, youCenter, auraBottom: youCenter + 1.1 * bodyH };
+}
+
+/**
+ * Viewport Y of the bottom of the YOU aura once the phone home camera has settled.
+ * @param {import("../components/whatimado-map/index.js").WhatimadoMap | null} mapEl
+ * @returns {number | null}
+ */
+export function predictOpenHomeAuraBottom(mapEl) {
+  const stage = mapEl?.querySelector?.(".whatimado-map__stage");
+  if (!stage || !(mapEl._liveNodes || []).some((n) => n.type !== "goal")) return null;
+  const stageRect = stage.getBoundingClientRect();
+  if (stageRect.height <= 0 || stageRect.width <= 0) return null;
+  return openHomeGroupFit(mapEl, stageRect, getNodeBounds(mapEl)).auraBottom;
+}
+
+function computeOpenHomeGroupPan(mapEl, stageRect, dots, shiftY) {
+  const fit = openHomeGroupFit(mapEl, stageRect, dots);
+  const yPrime = (fit.top - stageRect.top - fit.offY) / fit.k;
+  return {
+    panX: VIEW_W / 2 - SCALE_CENTER_X - fit.zoom * (dots.cx - SCALE_CENTER_X),
+    panY: yPrime - shiftY - SCALE_CENTER_Y - fit.zoom * (dots.minY - SCALE_CENTER_Y),
+    zoom: fit.zoom
+  };
+}
+
+/**
  * Open-home camera: fit dots between the menu and Path Finder, with headroom for
  * Mission / Next Step titles above the top dots (same on mobile and desktop).
  * @param {import("../components/whatimado-map/index.js").WhatimadoMap} mapEl
@@ -191,18 +251,26 @@ function computeOpenHomeBandPan(mapEl, gapPx, belowPadPx) {
    * With the home demo label, map → demo uses the same --v2-home-section-gap as
    * demo → Path Finder. Without it, keep the older You → hero clearance stack.
    */
-  const sectionGap = measureCssVarLength("--v2-home-section-gap") || 20;
+  /* Phone home type group: the aura bottom sits one group pad above DEMO. */
+  const groupPad =
+    MOBILE_MQ.matches && document.body.dataset.homeSnap === "three-quarter"
+      ? measureCssVarLength("--v2-home-compact-gap")
+      : 0;
+  const sectionGap = groupPad || measureCssVarLength("--v2-home-section-gap") || 20;
   /*
    * Phone: leave room under You for aura/float so the node and spokes stay inside
-   * the stage, while DEMO keeps the same section gap as the title stack.
+   * the stage (aura radius when packed to the group pad).
    */
-  const youGlowPad = MOBILE_MQ.matches ? 28 : 0;
+  const youGlowPad = MOBILE_MQ.matches ? (groupPad ? 18 : 28) : 0;
   const bottom = demo
     ? textTop - sectionGap - youGlowPad
     : textTop - gapPx - belowPadPx;
 
   const dots = getNodeBounds(mapEl);
   const shiftY = readGraphShiftY();
+  if (groupPad && demo && (mapEl._liveNodes || []).some((n) => n.type !== "goal")) {
+    return computeOpenHomeGroupPan(mapEl, stageRect, dots, shiftY);
+  }
   const { scaleY } = unitsPerPixel(mapEl, stageRect);
   const availablePx = Math.max(24, bottom - top);
   /* Phone home: fit to dot centers (not float/radius padding) so You spokes can grow longer. */

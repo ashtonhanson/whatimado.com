@@ -26,8 +26,8 @@ import {
   syncMobileFocusLift,
   syncMobileReadingMap,
   unpinMobileReadingMap
-} from "./mobile-focus-lift.js?v=20261130-home-fix4";
-import { clearKeyboardDock, syncMobileKeyboard } from "./mobile-keyboard.js?v=20261130-home-fix4";
+} from "./mobile-focus-lift.js?v=20261201-kicker-group11";
+import { clearKeyboardDock, syncMobileKeyboard } from "./mobile-keyboard.js?v=20261201-kicker-group11";
 import { measureCssVarLength } from "../layout/measure-css-var.js";
 
 export class FrameDockController {
@@ -299,17 +299,6 @@ export class FrameDockController {
           cssDefault > 0 ? cssDefault : anchors.homePromptTop ?? anchors.readingTop ?? anchors.homeBase;
         openPromptTop = Math.min(Math.max(openPromptTop, (anchors.readingTop ?? 0) + 64), floorTop - 48);
         this._applyOpenHomePromptStrip(openPromptTop);
-        const packedMapH = measureCssVarLength("--v2-open-compact-map-h");
-        if (packedMapH > 0 && packedMapH < 160) {
-          openPromptTop = Math.min(floorTop - 48, openPromptTop + (160 - packedMapH));
-          this._applyOpenHomePromptStrip(openPromptTop);
-        }
-        /* Prefer section-sized equal gaps when the floor still has room. */
-        const packedGap = measureCssVarLength("--v2-home-compact-gap");
-        if (packedGap > 0 && packedGap < 14) {
-          openPromptTop = Math.min(floorTop - 48, openPromptTop + (14 - packedGap) * 5);
-          this._applyOpenHomePromptStrip(openPromptTop);
-        }
         unpinMobileReadingMap();
       }
       this._bindMobileViewportWatch();
@@ -330,7 +319,21 @@ export class FrameDockController {
     this.frameEl.style.bottom = "auto";
     const chromeH = measureMobileFrameChrome(this.frameEl);
     this.frameEl.style.height = `${chromeH}px`;
-    this._applyOpenHomeCompact(frameTopPx);
+    let top = frameTopPx;
+    if (this._mobileMode && this.mainEl) {
+      this._openHomeLandingTop = frameTopPx;
+      /* Phone: the type group never shrinks below its floor; lower the frame into the empty screen below. */
+      this._applyOpenHomeCompactMobile(frameTopPx, { dry: true });
+      const push = this._openHomePushPx || 0;
+      this._openHomePushPx = 0;
+      if (push > 0.5) {
+        const maxTop = Math.max(frameTopPx, this.mainEl.clientHeight * 0.58);
+        top = Math.min(maxTop, frameTopPx + Math.ceil(push));
+        this._applyTop(top, { snap: SNAP.MOBILE_FOCUS });
+        this.frameEl.style.height = `${chromeH}px`;
+      }
+    }
+    this._applyOpenHomeCompact(top);
   }
 
   /** After send — floor the composer, park at mid reading (sheet covers lower ¾) */
@@ -567,6 +570,10 @@ export class FrameDockController {
    */
   _applyOpenHomeCompact(frameTopPx) {
     if (!this.mainEl) return;
+    if (this._mobileMode) {
+      this._applyOpenHomeCompactMobile(frameTopPx);
+      return;
+    }
     const sectionGap = measureCssVarLength("--v2-home-section-gap") || 20;
     const mainTop = this.mainEl.getBoundingClientRect().top;
     const paintedTop = this.frameEl.getBoundingClientRect().top - mainTop;
@@ -634,6 +641,105 @@ export class FrameDockController {
     document.documentElement.style.setProperty("--v2-map-svg-h", `${mapH}px`);
     document.documentElement.style.setProperty("--v2-kicker-reserve", `${kickerH}px`);
     document.documentElement.style.setProperty("--v2-kicker-top", `${kickerTop}px`);
+
+    this.onLayout();
+    requestAnimationFrame(() => {
+      document.querySelector("whatimado-map")?.unlockFrameCoupling?.();
+    });
+  }
+
+  /**
+   * Phone home: the DEMO label, Path Finder title and subtitle are one group.
+   * The group scales up (never down below the legibility floor) to fill the band
+   * between the YOU node and the prompt frame. Every pad is the same --v2-home-group-pad:
+   * menu / map / DEMO / title / subtitle / frame.
+   * Sets this._openHomePushPx when the band is too short for the floor scale, so
+   * _applyOpenHomePromptStrip can lower the frame (there is empty screen below it).
+   * @param {number} frameTopPx
+   */
+  _applyOpenHomeCompactMobile(frameTopPx, { dry = false } = {}) {
+    const root = document.documentElement;
+    const pad = measureCssVarLength("--v2-home-group-pad") || 16;
+    const scaleFloor = 1.05;
+    /* The subtitle keeps its authored line break, so the group stops growing before line 1 would wrap. */
+    const scaleCap = 1.12;
+    const mainTop = this.mainEl.getBoundingClientRect().top;
+    const paintedTop = this.frameEl.getBoundingClientRect().top - mainTop;
+    const frameEdge = Number.isFinite(paintedTop) && paintedTop > 0 ? paintedTop : frameTopPx;
+    const bandTop = measureCssVarLength("--v2-mobile-header-h") || 56;
+    /* Bottom of the YOU aura (main coords): predicted from the camera model, estimated until nodes exist. */
+    const predicted = document.querySelector("whatimado-map")?.predictOpenHomeAuraBottom?.();
+    const auraBottom = Number.isFinite(predicted) ? predicted - mainTop : bandTop + pad + 150;
+    const kicker = document.getElementById("frame-kicker");
+    const demo = kicker?.querySelector(".v2-kicker-demo");
+    const brand = kicker?.querySelector(".v2-kicker-brand");
+    const sub = kicker?.querySelector(".v2-kicker-sub");
+    document.body.dataset.homeSnap = "three-quarter";
+    root.style.setProperty("--v2-home-compact-gap", `${pad}px`);
+    root.style.setProperty("--v2-kicker-top", `${bandTop}px`);
+    root.style.setProperty("--v2-kicker-reserve", "160px");
+    root.style.setProperty("--v2-open-compact-kicker-h", "160px");
+
+    const measureText = (scale) => {
+      root.style.setProperty("--v2-home-compact-scale", String(scale));
+      void kicker?.offsetHeight;
+      return (
+        Math.ceil(demo?.getBoundingClientRect().height || 0) +
+        Math.ceil(brand?.getBoundingClientRect().height || 0) +
+        Math.ceil(sub?.getBoundingClientRect().height || 0)
+      );
+    };
+
+    /*
+     * Band under YOU: pad, DEMO, pad, title, pad, subtitle, pad, frame.
+     * The group takes the largest scale whose height fits that band.
+     */
+    const kickerTopFloor = auraBottom + pad;
+    const free = frameEdge - pad - kickerTopFloor - 2 * pad;
+    let scale = scaleFloor;
+    let textH = measureText(scale);
+    for (let i = 0; i < 5; i += 1) {
+      scale = Math.max(0.5, Math.min(scaleCap, scale * (free / Math.max(1, textH))));
+      textH = measureText(scale);
+    }
+    while (textH > free && scale > 0.5) {
+      scale = Math.max(0.5, scale - 0.02);
+      textH = measureText(scale);
+    }
+
+    /* Too short for the legibility floor: ask for a lower frame instead of shrinking type. */
+    this._openHomePushPx = 0;
+    if (scale < scaleFloor) {
+      const floorH = measureText(scaleFloor);
+      this._openHomePushPx = Math.max(0, kickerTopFloor + 3 * pad + floorH - frameEdge);
+      scale = scaleFloor;
+      textH = floorH;
+    } else {
+      textH = measureText(scale);
+    }
+
+    /* Equal pads: aura / DEMO / title / subtitle / frame share whatever height the band has. */
+    const lowerPad = Math.max(pad, Math.floor(((frameEdge - auraBottom - textH) / 4) * 4) / 4);
+    const kickerTop = auraBottom + lowerPad;
+    const kickerH = textH + lowerPad * 2;
+    const mapTop = bandTop;
+    /*
+     * Stage height must not depend on where YOU lands: the SVG is centred in it, so a stage
+     * that tracks YOU would move YOU. It runs to the frame instead (nodes never sit below YOU).
+     */
+    const stageH = Math.max(120, frameEdge - mapTop);
+
+    root.style.setProperty("--v2-home-compact-scale", String(scale));
+    root.style.setProperty("--v2-home-compact-gap", `${lowerPad}px`);
+    root.style.setProperty("--v2-home-compact-prompt-gap", `${lowerPad}px`);
+    root.style.setProperty("--v2-open-compact-map-top", `${mapTop}px`);
+    root.style.setProperty("--v2-open-compact-map-h", `${stageH}px`);
+    root.style.setProperty("--v2-open-compact-kicker-h", `${kickerH}px`);
+    root.style.setProperty("--v2-open-compact-kicker-top", `${kickerTop}px`);
+    root.style.setProperty("--v2-map-svg-h", `${stageH}px`);
+    root.style.setProperty("--v2-kicker-reserve", `${kickerH}px`);
+    root.style.setProperty("--v2-kicker-top", `${kickerTop}px`);
+    if (dry) return;
 
     this.onLayout();
     requestAnimationFrame(() => {

@@ -87,6 +87,32 @@ Physics (`js/v2/components/whatimado-map.js` — keep in sync with this doc):
 - Kicker reserve under map: `--v2-kicker-reserve`  
 - Center columns: `--v2-center-gutter`; chat/home widths per `layout-intent` rule  
 
+## Spacing and type-group rules (all surfaces)
+
+- **One pad.** Every object (text, map, frame) in a stacked group is separated by the same pad. No object touches another, and no pad is a leftover.
+- **Groups hold proportion.** Text that belongs together (label, title, subtitle) is one group. It scales as a unit, so the type ratios between its members never change.
+- **Legibility floor.** A group may scale up to fill its space. It may not scale below its floor. If the space is too short, the neighbouring frame moves, not the type.
+- **Colour, case, tracking and weight stay as authored.** Scaling a group changes size only.
+- Pad token: `--v2-home-group-pad` (`1rem`, `css/v2/tokens.css`). Layout widths stay per the `layout-intent` rule.
+
+## Design states (saved versions)
+
+A design state is saved here once it is concluded. Each entry names what was decided and where it lives. New versions of a state are added as a new row; old rows stay as history.
+
+### Mobile home type group
+
+| Version | Date | State |
+|---------|------|-------|
+| V1 `mobile-home-type-group` | 2026-12-01 | DEMO label, Path Finder title and subtitle are one group. The group fills the band between the YOU node aura and the prompt frame. Pad is `--v2-home-group-pad` (16px) between menu, map titles, YOU, DEMO, title, subtitle and frame. Scale floor 1.05, cap 1.12 of the authored sizes (390px phone: demo 16.8px, title 23.3px, subtitle 13.1px). |
+
+V1 details:
+
+- **Type authored sizes** (`css/v2/mobile.css`): demo `1rem`, title `clamp(1.23rem, 5.7vw, 1.58rem)`, subtitle `clamp(0.72rem, 3.2vw, 0.84rem)`. Group scale is `--v2-home-compact-scale`.
+- **Map.** Zoom is limited by width so STABILIZE and EXPLORE stay on screen (30px dot margin). The graph top sits one pad under the menu, measured to the Mission title. The frame-dock controller predicts where the YOU aura lands (`predictOpenHomeAuraBottom`) and places the group under it.
+- **Frame.** If the band is too short for the floor scale, the prompt frame moves down into the empty screen below it. Typed text stays visible with the keyboard open.
+- **Files.** `js/v2/dock/frame-dock-controller.js` (`_applyOpenHomeCompactMobile`), `js/v2/map/pan.js` (`openHomeGroupFit`), `css/v2/mobile.css` (three-quarter rules), `css/v2/tokens.css`.
+- **Known limit.** On a 667px-tall phone with a tall keyboard the prompt frame can cover part of the group while typing. The group is intact when the keyboard closes.
+
 ## Files map
 
 | Concern | Files |

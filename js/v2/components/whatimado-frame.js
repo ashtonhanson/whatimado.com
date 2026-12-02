@@ -1,4 +1,4 @@
-import { FrameDockController, SNAP } from "../frame-dock.js?v=20261130-home-fix4";
+import { FrameDockController, SNAP } from "../frame-dock.js?v=20261201-kicker-group11";
 import { FrameBreatheController } from "../frame-breathe.js";
 
 import { buildFrameTemplate } from "../frame/template.js";

@@ -44,7 +44,7 @@ import {
   separateHomeTitles,
   trailNodeIds,
   wrapMapLabel
-} from "../../map/callouts.js?v=20261130-home-fix4";
+} from "../../map/callouts.js?v=20261201-kicker-group11";
 import { segmentVerticalSpines } from "../../map/spines.js";
 import {
   clientToSvg,
@@ -59,8 +59,9 @@ import {
   computePanForNodeAboveFrame,
   chatFollowCenterX,
   computeTimelineFrameFit,
-  isOpenHomePhase
-} from "../../map/pan.js?v=20261130-home-fix4";
+  isOpenHomePhase,
+  predictOpenHomeAuraBottom
+} from "../../map/pan.js?v=20261201-kicker-group11";
 
 /** How long the camera eases into a snap or crosshair home. */
 const CAMERA_EASE_MS = 360;
@@ -655,6 +656,11 @@ export class WhatimadoMap extends HTMLElement {
   /** Stop following prompt frame after hero dismiss completes. */
   lockFromFrame() {
     this._frameCoupled = false;
+  }
+
+  /** Phone home: viewport Y of the YOU aura bottom once the camera settles (null until nodes exist). */
+  predictOpenHomeAuraBottom() {
+    return predictOpenHomeAuraBottom(this);
   }
 
   /** Re-enable frame coupling on home reset (new roadmap prompt). */

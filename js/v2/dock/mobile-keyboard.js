@@ -1,6 +1,6 @@
 import { SNAP } from "./constants.js";
 import { measureCssVarLength, measureKeyboardInset } from "../layout/measure-css-var.js";
-import { syncMobileFocusLift, syncMobileReadingMap } from "./mobile-focus-lift.js?v=20261130-home-fix4";
+import { syncMobileFocusLift, syncMobileReadingMap } from "./mobile-focus-lift.js?v=20261201-kicker-group11";
 
 /** Minimum sheet height (drag rail + composer) so the prompt cannot collapse away. */
 const MIN_KEYBOARD_SHEET_H = 132;

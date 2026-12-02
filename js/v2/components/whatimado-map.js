@@ -1,1 +1,1 @@
-export { WhatimadoMap } from "./whatimado-map/index.js?v=20261130-home-fix4";
+export { WhatimadoMap } from "./whatimado-map/index.js?v=20261201-kicker-group11";
