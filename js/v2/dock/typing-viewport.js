@@ -1,9 +1,10 @@
-/** Fixed elements use layout coordinates. A resized layout has already lost the
- * keyboard height, so only subtract the part still covering that layout. */
-export function typingViewport(layoutHeight, visual, beforeFocus, keyboardRect) {
-  const top = visual?.offsetTop ?? 0;
-  const height = visual?.height ?? layoutHeight;
-  const bottom = Math.min(layoutHeight, top + height, keyboardRect?.height ? keyboardRect.top : Infinity);
+/** The root layout, innerHeight and visual viewport can resize on different
+ * frames. Use the smallest visible height, in layout coordinates, only once. */
+export function typingViewport(layoutHeight, visual, beforeFocus, keyboardRect, innerHeight = layoutHeight) {
+  const top = Math.max(0, visual?.offsetTop ?? 0);
+  const height = Math.min(visual?.height || innerHeight, innerHeight);
+  const keyboardTop = keyboardRect?.height && keyboardRect.top > top ? keyboardRect.top : Infinity;
+  const bottom = Math.min(layoutHeight, top + height, keyboardTop);
   const inset = Math.max(0, layoutHeight - bottom);
   return {
     top,

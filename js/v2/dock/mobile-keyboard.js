@@ -1,6 +1,6 @@
 import { SNAP } from "./constants.js";
 import { measureCssVarLength } from "../layout/measure-css-var.js";
-import { typingSheetTop, typingViewport } from "./typing-viewport.js";
+import { typingSheetTop, typingViewport } from "./typing-viewport.js?v=20261222-keyboard1";
 import { syncMobileFocusLift, syncMobileReadingMap } from "./mobile-focus-lift.js?v=20261201-kicker-group11";
 
 /** Ignore brief inset=0 blips while iOS is still opening/closing the keyboard. */
@@ -8,10 +8,11 @@ const KEYBOARD_CLOSE_GRACE_MS = 220;
 
 function currentViewport(controller) {
   return typingViewport(
-    window.innerHeight,
+    document.documentElement.clientHeight || window.innerHeight,
     window.visualViewport,
     controller._beforeFocusHeight,
-    navigator.virtualKeyboard?.boundingRect
+    navigator.virtualKeyboard?.boundingRect,
+    window.innerHeight
   );
 }
 
@@ -27,11 +28,17 @@ function replyContext(frame) {
 
 // Cards and missions can follow the last answer. Align the actual answer,
 // not the end of the entire sheet, without scrolling the page or the map.
-function showReply(controller) {
+function showReply(controller, viewport) {
   if (controller._replyScrollFrame) return;
   controller._replyScrollFrame = requestAnimationFrame(() => {
     controller._replyScrollFrame = null;
     if (!document.body.classList.contains("is-mobile-composer-focus")) return;
+    // Some browsers finish moving the visual viewport after the resize event.
+    const settled = currentViewport(controller);
+    if (settled.bottom !== viewport.bottom || settled.top !== viewport.top || settled.open !== viewport.open) {
+      syncMobileKeyboard(controller);
+      return;
+    }
     const frame = controller.frameEl;
     // Android may leave the textarea scrolled to the first line after autosizing.
     // Don't override the caret when the user is editing earlier text.
@@ -61,7 +68,7 @@ export function syncMobileKeyboard(controller) {
   document.documentElement.style.setProperty("--v2-keyboard-inset", `${viewport.inset}px`);
   if (focused) {
     syncMobileFocusLift(controller);
-    showReply(controller);
+    showReply(controller, viewport);
   }
 
   if (viewport.open && focused) {
@@ -81,7 +88,9 @@ export function syncMobileKeyboard(controller) {
     controller._keyboardDocked = true;
     frame.classList.add("is-mobile-keyboard");
     document.body.classList.add("is-mobile-keyboard-open");
-    frame.style.bottom = `${viewport.inset + clearance}px`;
+    // Resolve 100% against the actual fixed container, not window.innerHeight.
+    // The latter may already exclude the keyboard while CSS still includes it.
+    frame.style.bottom = `calc(100% - ${viewport.bottom - clearance}px)`;
     frame.style.removeProperty("height");
     frame.style.removeProperty("transform");
     const available = viewport.bottom - viewport.top;

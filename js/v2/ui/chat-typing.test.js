@@ -19,6 +19,17 @@ test("visual-only resize accounts for Safari panning and keyboard overlays", () 
   assert.equal(typingViewport(844, { height: 820 }, 844).open, false);
 });
 
+test("a shorter window does not imply the fixed layout has also shrunk", () => {
+  const visible = { top: 0, bottom: 370, inset: 474, open: true };
+  // The window can resize first, before VisualViewport catches up.
+  assert.deepEqual(typingViewport(844, { height: 844 }, 844, null, 370), visible);
+  assert.deepEqual(typingViewport(844, null, 844, null, 370), visible);
+  const panned = typingViewport(844, { height: 390, offsetTop: 26 }, 844, null, 390);
+  assert.deepEqual(panned, { top: 26, bottom: 416, inset: 428, open: true });
+  // When the layout catches up, do not lift the prompt a second time.
+  assert.deepEqual(typingViewport(370, { height: 844 }, 844, null, 370), { ...visible, inset: 0 });
+});
+
 test("the sheet keeps its snap or moves just enough for the reply and growing input", () => {
   const viewport = typingViewport(428, null, 892);
   assert.equal(typingSheetTop(120, viewport, 56, 90, 130), 120);

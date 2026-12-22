@@ -14,4 +14,4 @@ export {
   resolveMobileSnap,
   mapDimStrength
 } from "./dock/anchors.js?v=20261201-kicker-group11";
-export { FrameDockController } from "./dock/frame-dock-controller.js?v=20261221-chat1";
+export { FrameDockController } from "./dock/frame-dock-controller.js?v=20261222-keyboard1";

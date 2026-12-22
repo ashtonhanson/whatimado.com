@@ -1,4 +1,4 @@
-import { FrameDockController, SNAP } from "../frame-dock.js?v=20261221-chat1";
+import { FrameDockController, SNAP } from "../frame-dock.js?v=20261222-keyboard1";
 import { finishReply } from "../ui/reply-typing.js";
 import { FrameBreatheController } from "../frame-breathe.js";
 
@@ -93,7 +93,7 @@ export class WhatimadoFrame extends HTMLElement {
       this._pausePlaceholderCycle();
       if (this._dock?.mobileMode) {
         if (!document.body.classList.contains("is-mobile-composer-focus")) {
-          this._dock._beforeFocusHeight = window.innerHeight;
+          this._dock._beforeFocusHeight = document.documentElement.clientHeight || window.innerHeight;
         }
         if (event.target === this._composerInput) this._finishMainReplies();
         this._dock.cancelMobileComposerFocusRelease?.();

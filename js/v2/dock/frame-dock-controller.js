@@ -27,7 +27,7 @@ import {
   syncMobileReadingMap,
   unpinMobileReadingMap
 } from "./mobile-focus-lift.js?v=20261201-kicker-group11";
-import { clearKeyboardDock, syncMobileKeyboard } from "./mobile-keyboard.js?v=20261221-chat1";
+import { clearKeyboardDock, syncMobileKeyboard } from "./mobile-keyboard.js?v=20261222-keyboard1";
 import { measureCssVarLength } from "../layout/measure-css-var.js";
 
 export class FrameDockController {
@@ -322,6 +322,7 @@ export class FrameDockController {
    * @param {number} frameTopPx
    */
   _applyOpenHomePromptStrip(frameTopPx) {
+    if (this._keyboardDocked) return;
     this._applyTop(frameTopPx, { snap: SNAP.MOBILE_FOCUS });
     this.frameEl.classList.remove("is-mobile-sheet-floored");
     this.frameEl.style.bottom = "auto";
