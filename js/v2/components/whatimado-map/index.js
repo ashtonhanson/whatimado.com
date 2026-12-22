@@ -1,6 +1,6 @@
 /* Keep graph-store unversioned so every importer shares one store instance. */
 import { getGhostGraph, graphStore, mapLayoutZoom, mapNodeLabel, placeLinkedBranch, relayoutLinkedSpread, ROADMAP_MORE_ID, roadmapFocusLinked, setRoadmapFocusLinked, showRoadmapBranch, spineAlternatePaths } from "../../graph-store.js";
-import { goalIncomeRange } from "../../map/goal-income.js";
+import { annualGoal } from "../../map/goal-income.js?v=20261222-goal1";
 import { appStore } from "../../state/store.js";
 import { measureAnchors } from "../../dock/anchors.js";
 import {
@@ -560,7 +560,14 @@ export class WhatimadoMap extends HTMLElement {
       }
       if (window.matchMedia("(max-width: 900px)").matches) {
         relayoutLinkedSpread();
-        if (!this._userPanned && !this._pinch) this.syncRoadmapBranchFit({ animate: false });
+        // The dock resizes the pinned stage later in the same resize event.
+        if (this._liveNodes.some((node) => node.type === "task")) {
+          cancelAnimationFrame(this._roadmapResizeFrame);
+          this._roadmapResizeFrame = requestAnimationFrame(() => {
+            if (!this._userPanned && !this._pinch) this.syncRoadmapBranchFit();
+          });
+          return;
+        }
       }
       if (window.matchMedia("(max-width: 900px)").matches && !isOpenHomePhase()) {
         this.syncDesktopViewBox();
@@ -710,6 +717,7 @@ export class WhatimadoMap extends HTMLElement {
     this.removeEventListener("pointerup", this._onPointerUp);
     this.removeEventListener("pointercancel", this._onPointerUp);
     window.removeEventListener("resize", this._onViewportResize);
+    cancelAnimationFrame(this._roadmapResizeFrame);
     window.removeEventListener("pointermove", this._onHoverPointerMove, true);
     window.removeEventListener("mousemove", this._onHoverMouseMove, true);
     window.removeEventListener("wheel", this._onWheel, true);
@@ -1046,6 +1054,13 @@ export class WhatimadoMap extends HTMLElement {
     if (!id || !this._liveNodes.some((node) => node.id === id)) return;
     /* Chat focus reclaims the camera after a manual pan/zoom. */
     this._userPanned = false;
+
+    // The automatic scroll to the first task must not undo the phone overview.
+    const missionId = this._missionFocusId(id);
+    if (MOBILE_MQ.matches && this._fitMobileDestination(missionId)) {
+      this._chatFollowId = this._chatFollowTargetId = id;
+      return;
+    }
 
     const alreadyHere =
       this._chatFollowId === id &&
@@ -1871,6 +1886,7 @@ export class WhatimadoMap extends HTMLElement {
    * @returns {boolean}
    */
   _fitWorkPicture(missionId) {
+    if (MOBILE_MQ.matches && this._fitMobileDestination(missionId)) return true;
     const ids = this._workPictureIds(missionId);
     if (!ids) return false;
     const pad = 8;
@@ -1906,6 +1922,51 @@ export class WhatimadoMap extends HTMLElement {
     return true;
   }
 
+  /** Frame the newly generated mission and its destination, not the earlier path spokes.
+   * Measure painted labels too: their size stays constant as the camera zooms out. */
+  _fitMobileDestination(missionId) {
+    const mission = this._liveNodes.filter((node) => node.type === "mission").at(-1);
+    const goal = this._liveNodes.find((node) => node.type === "goal");
+    if (!mission || !goal || (missionId && missionId !== mission.id)) return false;
+    const stage = this.querySelector(".whatimado-map__stage")?.getBoundingClientRect();
+    const frame = document.getElementById("dynamic-frame")?.getBoundingClientRect();
+    if (!stage || !frame) return false;
+    const top = Math.max(stage.top, (this._workPictureTop() ?? 0) + 5);
+    const bottom = Math.min(stage.bottom, frame.top) - 4;
+    const height = bottom - top;
+    if (height < 60) return false;
+    const tasks = this._liveNodes.filter((node) => node.type === "task" && node.parentId === mission.id);
+    const current = tasks.find((node) => node.id === appStore.journey.focusMissionId) || tasks[0];
+    const last = tasks.length === 2 && height >= 88 ? tasks[1] : current;
+    if (!last) return false;
+    const ids = new Set([mission.id, goal.id, current.id, last.id]);
+
+    this._stopCameraEase();
+    this._stopPanGlide();
+    this._zoom = mapLayoutZoom();
+    for (let pass = 0; pass < 3; pass++) {
+      this._applyPanTransform();
+      this._layoutCallouts();
+      const box = this._workPictureScreenBox(ids);
+      if (!box) return false;
+      const overflowX = box.right - box.left - (stage.width - 24);
+      const overflowY = box.bottom - box.top - height;
+      if (Math.max(overflowX, overflowY) < 1 || pass === 2) {
+        this._nudgePanByScreen((stage.left + stage.right - box.left - box.right) / 2, (top + bottom - box.top - box.bottom) / 2);
+        this._fitZoomFloor = this._zoom;
+        return true;
+      }
+      // Remove the spill from the scalable distance between dots, not from fixed-size text.
+      const unit = this._liveLayer.getScreenCTM();
+      if (!unit) return false;
+      const spanX = Math.abs(goal.x - mission.x) * VIEW_W * Math.abs(unit.a);
+      const spanY = Math.abs(last.y - mission.y) * VIEW_H * Math.abs(unit.d);
+      const shrink = Math.max(overflowX / Math.max(1, spanX), overflowY / Math.max(1, spanY));
+      this._zoom *= Math.max(0.6, 1 - shrink);
+    }
+    return false;
+  }
+
   /**
    * Phone: the short band may reach up under the header icons, which sit in a thin row.
    * @returns {number|null}
@@ -1933,7 +1994,7 @@ export class WhatimadoMap extends HTMLElement {
       if (!group) continue;
       const parts = [group.querySelector(".whatimado-map__node-body")];
       if (!group.classList.contains("is-label-crowded")) {
-        parts.push(...group.querySelectorAll(".whatimado-map__label, .whatimado-map__kicker"));
+        parts.push(...group.querySelectorAll(".whatimado-map__label, .whatimado-map__kicker, .whatimado-map__goal-star, .whatimado-map__goal-title, .whatimado-map__goal-income"));
       }
       for (const el of parts) {
         const rect = el?.getBoundingClientRect();
@@ -3618,7 +3679,10 @@ export class WhatimadoMap extends HTMLElement {
         isOpenHomePhase() ||
         texts.every((text) => (text.closest(".whatimado-map__node")?.getAttribute("data-node-id") || "").startsWith("ghost-"));
       /* Title box height on screen; the phone landing runs a few sizes smaller. */
-      const labelTarget = mobile && openHome ? LABEL_SCREEN_PX - 5 : LABEL_SCREEN_PX;
+      const phoneMission = mobile && this._liveNodes.some((node) => node.type === "mission");
+      const labelTarget = phoneMission
+        ? Math.max(14, Math.min(LABEL_SCREEN_PX, (stageRect.bottom - this._workPictureTop()) * 0.125))
+        : mobile && openHome ? LABEL_SCREEN_PX - 5 : LABEL_SCREEN_PX;
       /* Phone: You and everything branching off it (spokes, unchosen paths) run two sizes smaller. */
       const youSpoke = (text) => {
         const group = text.closest(".whatimado-map__node");
@@ -3641,6 +3705,15 @@ export class WhatimadoMap extends HTMLElement {
         placeTitlesRoadmapStyle(items, null, openHome ? HOME_TITLE_GAP_PX : TITLE_GAP_PX, {
           pathsRight: !openHome
         });
+        if (phoneMission) {
+          // Keep alternate titles on the far side of their spine, out of the task column.
+          for (const item of items) {
+            if (!item.group.classList.contains("is-alternate")) continue;
+            item.side = "left";
+            item.left = item.nodeLeft - TITLE_GAP_PX - item.w;
+            item.top = item.ny - item.h / 2;
+          }
+        }
         if (openHome) {
           const space = this._homeTitleSpace();
           /* Mobile + desktop landing: every title stays above its node (nudge sideways only). */
@@ -4047,9 +4120,11 @@ export class WhatimadoMap extends HTMLElement {
         const isAlternate = spineAlternatePaths && node.type === "path" && !isSelected;
         const isGoal = node.type === "goal";
         const bodyR = node.type === "more" || isGoal ? r : isAlternate ? r * 0.72 : r;
-        const goalTitle = isGoal ? mapNodeLabel(node.title || node.label || "Goal", { compact: true }) : "";
-        const goalIncomeFull = isGoal ? goalIncomeRange(node, appStore.location) : "";
-        const goalIncomeMain = goalIncomeFull.replace(/\s+per year$/i, "");
+        const income = isGoal ? annualGoal(node, appStore.location) : null;
+        const goalTitle = income ? "Est. income" : "Goal";
+        const goalLines = !isGoal ? [] : income
+          ? [income.amount, income.basis].filter(Boolean)
+          : wrapMapLabel(node.description || node.title || node.label, 15);
         const mobileMap = window.matchMedia("(max-width: 900px)").matches;
         /* Goal destination star: prior 1.5×, then +25%. */
         const goalScale = 1.5 * 1.25;
@@ -4085,8 +4160,9 @@ export class WhatimadoMap extends HTMLElement {
               : ""}
             ${isGoal
               ? `<polygon class="whatimado-map__goal-star" points="${goalStar}" aria-hidden="true" />
-            ${goalTitle ? `<text class="whatimado-map__goal-title" text-anchor="middle"><tspan x="${cx}" y="${cy - starOuter - r * 0.85}">${escapeHtml(goalTitle)}</tspan></text>` : ""}
-            ${goalIncomeMain ? `<text class="whatimado-map__goal-income" text-anchor="middle"><tspan x="${cx}" y="${cy + starOuter + (mobileMap ? 28 : r * 1.4)}">${escapeHtml(goalIncomeMain)}</tspan><tspan x="${cx}" dy="1.15em">per year</tspan></text>` : ""}`
+            <text class="whatimado-map__goal-title" text-anchor="middle"><tspan x="${cx}" y="${cy - starOuter - r * 0.85}">${goalTitle}</tspan></text>
+            <text class="whatimado-map__goal-income" text-anchor="middle">${goalLines.map((line, i) =>
+              `<tspan x="${cx}" ${i ? 'dy="1.25em"' : `y="${cy + starOuter + r * 1.4}"`}>${escapeHtml(line)}</tspan>`).join("")}</text>`
               : ""}
             ${kickerText
               ? `<text class="whatimado-map__kicker" text-anchor="middle"><tspan x="${cx}" y="${cy}">${escapeHtml(kickerText)}</tspan></text>`

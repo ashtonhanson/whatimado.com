@@ -210,6 +210,7 @@ export function buildIdeasPrompt(messages, contextBlock, spec) {
     "Write like a helpful mentor — warm, plain English. No medical or clinical advice.\n" +
     "Each path must use a different primary strategy (employment, self-employment, short training, gig/local work, or community route) unless stability-first rules say otherwise.\n" +
     "Every set must include at least one $0 path. Keep income projections modest and realistic.\n" +
+    "For earning paths, give a realistic local pay range with currency and period. Include weekly hours for part-time work. For non-income goals or unknown pay, leave income empty. Do not count savings as pay.\n" +
     "Titles, taglines, and first steps should feel specific to what THIS person said — not generic hustle templates.\n" +
     "Keep tagline and why short enough to scan on a phone.\n" +
     `${modeNote}${excludeBlock}${replaceBlock}` +
@@ -229,7 +230,7 @@ export function buildIdeasPrompt(messages, contextBlock, spec) {
       '      "why": "one short clause referencing what THEY said, max 10 words",\n' +
     '      "cost": "e.g. $0",\n' +
     '      "timeline": "e.g. 2-4 weeks",\n' +
-    '      "income": "e.g. part-time to start"\n' +
+    '      "income": "e.g. $15–$17/hr at 20 hrs/week, or empty"\n' +
     "    }\n" +
     "  ]\n" +
     "}"

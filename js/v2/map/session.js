@@ -2,7 +2,7 @@ import { appStore, touchJourney } from "../state/store.js";
 import { callAdvisor } from "../advisor.js";
 import { appendMessage, continuationThread, scrollFrameChildIntoView, setStatusMessage } from "../ui.js?v=20261222-whole1";
 import { hideIntakeChips, renderIntakeChips } from "../components/profile-chips.js";
-import { renderPathCards } from "../components/path-cards.js";
+import { renderPathCards } from "../components/path-cards.js?v=20261222-goal1";
 import {
   appendAdvisorPaths,
   graphStore,
@@ -21,7 +21,7 @@ import {
   ideaCountForMode,
   MAX_MAP_PATHS,
   parseIdeasResponse
-} from "./ideas.js";
+} from "./ideas.js?v=20261222-goal1";
 
 function pathNodes() {
   return graphStore.nodes.filter((node) => node.type === "path");

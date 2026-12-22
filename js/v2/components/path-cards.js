@@ -1,5 +1,23 @@
 import { escapeHtml } from "../ui.js";
 
+/** Crossfade the borders without changing selection, focus, or the map camera. */
+function cuePathChoice(container) {
+  const lights = container.querySelectorAll(".v2-path-card__glow");
+  const count = lights.length;
+  if (count < 2 || !Element.prototype.animate) return;
+  const step = 2400;
+  const fade = 0.65 / count;
+  lights.forEach((light, index) => {
+    light.animate([
+      { opacity: 0, offset: 0, easing: "ease-in-out" },
+      { opacity: 1, offset: fade },
+      { opacity: 1, offset: 1 / count, easing: "ease-in-out" },
+      { opacity: 0, offset: 1 / count + fade },
+      { opacity: 0, offset: 1 }
+    ], { duration: step * count, delay: step * (index - 0.65), iterations: Infinity });
+  });
+}
+
 /**
  * @param {HTMLElement | null} container
  * @param {{
@@ -23,12 +41,15 @@ export function renderPathCards(container, spec) {
   if (!container) return;
 
   const { paths, selectedId } = spec;
+  const choosing = paths.length > 1 && !paths.some((path) => path.id === selectedId);
+  container.classList.toggle("is-choosing", choosing);
   const cards = paths
     .map((path) => {
       const selected = path.id === selectedId;
       const meta = [path.cost, path.timeline, path.income].filter(Boolean);
       return `
       <article class="v2-path-card${selected ? " is-selected" : ""}" data-path-id="${escapeHtml(path.id)}" style="--path-accent: ${escapeHtml(path.accent || "#6eb9e8")}">
+        ${choosing ? '<span class="v2-path-card__glow" aria-hidden="true"></span>' : ""}
         <button type="button" class="v2-path-card__open" data-path-open="${escapeHtml(path.id)}">
           ${path.ideaType ? `<p class="v2-path-card__type">${escapeHtml(path.ideaType)}</p>` : ""}
           <h3>${escapeHtml(path.title || path.label)}</h3>
@@ -69,6 +90,7 @@ export function renderPathCards(container, spec) {
 
   container.innerHTML = `${cards}${toolbar}`;
   container._pathCardSpec = spec;
+  if (choosing) cuePathChoice(container);
 
   container.querySelectorAll(".v2-path-card").forEach((card) => {
     const id = card.getAttribute("data-path-id");

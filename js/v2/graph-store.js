@@ -881,6 +881,8 @@ export function showRoadmapBranch(pathId, stages = null) {
       type: "goal",
       label: goalTitle,
       title: goalTitle,
+      ideaType: chosenSource.ideaType,
+      description: String(stages?.at(-1)?.label || goalTitle).trim(),
       income: String(chosenSource.income || "").trim(),
       x: chosen.x,
       y: chosen.y - 0.28,

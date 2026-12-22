@@ -1,5 +1,5 @@
 /**
- * Pay ranges for the future-path star. Keep the source unit (/hr, /mo, /wk, /yr).
+ * Keep the card's quoted rate separate from the goal star's annual estimate.
  */
 
 /** @typedef {{ city?: string, region?: string, country?: string, raw?: string }} GoalLocation */
@@ -31,7 +31,7 @@ const MONEY_NUM = String.raw`\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?`;
 const CURRENCY = String.raw`(?:\$|£|€|A\$|C\$|NZ\$)`;
 /** Dash or the word "to" between amounts. */
 const RANGE_SEP = String.raw`(?:[–—-]|\s+to\s+)`;
-const UNIT_TOKEN = String.raw`(?:/\s*hr|/\s*mo|/\s*wk|/\s*yr|an\s+hour|a\s+hour|per\s*hour|per\s*month|per\s*week|per\s*year|a\s+year|hourly|monthly|weekly|yearly|annually)`;
+const UNIT_TOKEN = String.raw`(?:(?:/|per\s*|an?\s+)\s*(?:hours?|hrs?|day|weeks?|wks?|months?|mos?|years?|yrs?)\b|hourly|daily|weekly|monthly|yearly|annually)`;
 
 /**
  * @param {string} role
@@ -139,15 +139,16 @@ function formatUnitIncomeRange(low, high, currency, suffix) {
 
 /**
  * @param {string} token
- * @returns {"hour" | "month" | "week" | "year" | ""}
+ * @returns {"hour" | "day" | "month" | "week" | "year" | ""}
  */
 function unitFromToken(token) {
   const text = String(token || "");
   if (!text) return "";
-  if (/\/\s*hr\b|an\s+hour|a\s+hour|per\s*hour|\bhourly\b/i.test(text)) return "hour";
-  if (/\/\s*mo\b|per\s*month|\bmonthly\b/i.test(text)) return "month";
-  if (/\/\s*wk\b|per\s*week|\bweekly\b/i.test(text)) return "week";
-  if (/\/\s*yr\b|per\s*year|a\s+year|\byearly\b|\bannual(?:ly)?\b/i.test(text)) return "year";
+  if (/hour|hr/i.test(text)) return "hour";
+  if (/day|daily/i.test(text)) return "day";
+  if (/mo/i.test(text)) return "month";
+  if (/week|wk/i.test(text)) return "week";
+  if (/year|yr|annual/i.test(text)) return "year";
   return "";
 }
 
@@ -155,7 +156,7 @@ function unitFromToken(token) {
  * Detect pay period from unit markers on the amount (/hr, an hour, per hour, …).
  * Do not treat bare words like "hours" as the pay unit — those are often duration.
  * @param {string} raw
- * @returns {"hour" | "month" | "week" | "year" | ""}
+ * @returns {"hour" | "day" | "month" | "week" | "year" | ""}
  */
 function detectIncomeUnit(raw) {
   const text = String(raw || "");
@@ -169,17 +170,7 @@ function detectIncomeUnit(raw) {
   const fromMoney = unitFromToken(nearMoney?.[1] || "");
   if (fromMoney) return fromMoney;
 
-  /* Explicit pay-unit phrases anywhere (still no bare "hours"/"weeks"). */
-  return unitFromToken(text.match(new RegExp(UNIT_TOKEN, "i"))?.[0] || "") ||
-    (/\ban\s+hour\b|a\s+hour\b|per\s*hour|\/\s*hr\b|\bhourly\b/i.test(text)
-      ? "hour"
-      : /\bper\s*month\b|\/\s*mo\b|\bmonthly\b/i.test(text)
-        ? "month"
-        : /\bper\s*week\b|\/\s*wk\b|\bweekly\b/i.test(text)
-          ? "week"
-          : /\bper\s*year\b|a\s+year\b|\/\s*yr\b|\byearly\b|\bannual(?:ly)?\b/i.test(text)
-            ? "year"
-            : "");
+  return unitFromToken(text.match(new RegExp(UNIT_TOKEN, "i"))?.[0]);
 }
 
 /**
@@ -215,9 +206,9 @@ function matchPayAmounts(raw) {
     };
   }
 
-  /* Last resort: bare numbers only when no currency amounts exist. */
+  /* Bare numbers must be attached to a pay unit, not a timeline or hours commitment. */
   const bareRange = raw.match(
-    new RegExp(`(${MONEY_NUM})\\s*(k)?\\s*${RANGE_SEP}\\s*(${MONEY_NUM})\\s*(k)?`, "i")
+    new RegExp(`(${MONEY_NUM})\\s*(k)?\\s*${RANGE_SEP}\\s*(${MONEY_NUM})\\s*(?:(k)\\b|${UNIT_TOKEN})`, "i")
   );
   if (bareRange) {
     return {
@@ -228,46 +219,68 @@ function matchPayAmounts(raw) {
       highIsK: Boolean(bareRange[4])
     };
   }
-  return null;
+  const bare = raw.match(new RegExp(`(${MONEY_NUM})\\s*(k)?\\s*${UNIT_TOKEN}`, "i"));
+  if (!bare) return null;
+  const n = Number(bare[1].replace(/,/g, ""));
+  return { currency: "$", lowRaw: n, highRaw: n, lowIsK: !!bare[2], highIsK: !!bare[2] };
 }
 
-/**
- * Reuse a path income string, preserving /hr /mo /wk /yr or normalizing yearly ranges.
- * @param {string} text
- */
-export function readExistingIncomeRange(text) {
+function readRate(text) {
   const raw = String(text || "").trim();
-  if (!raw) return "";
-
-  const unit = detectIncomeUnit(raw);
+  if (!raw || /\b(?:savings?|saved|costs?|expenses?|one[- ]time|unpaid)\b/i.test(raw)) return null;
   const amounts = matchPayAmounts(raw);
-  if (!amounts) return "";
-
+  if (!amounts) return null;
   const { currency, lowRaw, highRaw, lowIsK, highIsK } = amounts;
-  if (!Number.isFinite(lowRaw) || !Number.isFinite(highRaw)) return "";
-
-  if (unit === "hour") return formatUnitIncomeRange(lowRaw, highRaw, currency, "/hr");
-  if (unit === "month") return formatUnitIncomeRange(lowRaw, highRaw, currency, "/mo");
-  if (unit === "week") return formatUnitIncomeRange(lowRaw, highRaw, currency, "/wk");
-
-  /* Yearly (explicit or implied by k / mid figures without another unit). */
-  const looksYearly =
-    unit === "year" || lowIsK || highIsK || (!unit && (lowRaw >= 10 || highRaw >= 10));
-  if (!looksYearly) return "";
-
-  /* "55k" → 55000; bare "55" in a yearly context → 55000; already "55000" stays. */
-  const toYearly = (n, hasK) => (hasK || n < 1000 ? n * 1000 : n);
-  return formatYearlyIncomeRange(toYearly(lowRaw, lowIsK), toYearly(highRaw, highIsK), currency);
+  if (!Number.isFinite(lowRaw) || !Number.isFinite(highRaw) || highRaw <= 0) return null;
+  const unit = detectIncomeUnit(raw) || (lowIsK || highIsK || lowRaw >= 10000 ? "year" : "");
+  if (!unit) return null;
+  const expand = (n, hasK) => (hasK || ((lowIsK || highIsK) && n < 1000) ? n * 1000 : n);
+  return { currency, unit, low: expand(lowRaw, lowIsK), high: expand(highRaw, highIsK) };
 }
 
-/**
- * @param {{ title?: string, label?: string, income?: string } | null | undefined} role
- * @param {GoalLocation | null | undefined} location
- */
+/** Card rates keep their original unit. */
+export function readExistingIncomeRange(text) {
+  const rate = readRate(text);
+  if (!rate) return "";
+  const { low, high, currency, unit } = rate;
+  if (unit === "year" && low !== high) return formatYearlyIncomeRange(low, high, currency);
+  const suffix = { hour: "/hr", day: "/day", week: "/wk", month: "/mo", year: "/yr" };
+  return formatUnitIncomeRange(low, high, currency, suffix[unit]);
+}
+
+/** Show the work schedule behind an estimate, never a generic salary for a non-pay goal. */
+export function annualGoal(role, location) {
+  const raw = role?.income || "";
+  const rate = readRate(raw);
+  if (!rate) {
+    if (raw || (role?.ideaType && !/^employment$/i.test(role.ideaType))) return null;
+    const band = rolePayBand(`${role?.title || ""} ${role?.label || ""}`);
+    if (!band.test) return null;
+    const { currency, scale, col } = locationPayContext(location);
+    return { amount: formatYearlyIncomeRange(band.low * scale * col, band.high * scale * col, currency), basis: "Role estimate" };
+  }
+  const { low, high, currency, unit } = rate;
+  let factor = { year: 1, month: 12, week: 52 }[unit];
+  let basis = "";
+  if (unit === "hour" || unit === "day") {
+    const hourly = unit === "hour";
+    const schedule = hourly ? /(\d+)\s*(?:hours?|hrs?|h)\s*(?:\/|per |a )\s*(?:week|wk)/i
+      : /(\d+)\s*days?\s*(?:\/|per |a )\s*(?:week|wk)/i;
+    const given = Number(raw.match(schedule)?.[1]);
+    const count = given || (hourly ? 40 : 5);
+    if (count > (hourly ? 168 : 7)) return null;
+    factor = count * 52;
+    basis = `${count} ${hourly ? "hr" : "days"}/wk`;
+  }
+  const format = (value) => {
+    const yearly = Math.round(value * factor);
+    return yearly < 10000 ? `${currency}${formatPlainAmount(yearly)}` : `${currency}${Math.round(yearly / 100) / 10}k`;
+  };
+  const a = format(Math.min(low, high));
+  const b = format(Math.max(low, high));
+  return { amount: `${a === b ? a : `${a}–${b}`}/yr`, basis };
+}
+
 export function goalIncomeRange(role, location) {
-  const existing = readExistingIncomeRange(role?.income || "");
-  if (existing) return existing;
-  const band = rolePayBand(`${role?.title || ""} ${role?.label || ""}`);
-  const { currency, scale, col } = locationPayContext(location);
-  return formatYearlyIncomeRange(band.low * scale * col, band.high * scale * col, currency);
+  return annualGoal(role, location)?.amount || "";
 }
