@@ -2,7 +2,7 @@ import { appStore, touchJourney } from "../state/store.js";
 import { setUserProfileField } from "../state/user-profile.js";
 import { emptyLocationDraft, hasUsableLocation, isLocationSkip, locationFromDraft } from "../state/location.js";
 import { callAdvisor } from "../advisor.js";
-import { appendMessage, scrollFrameChildIntoView } from "../ui.js?v=20261221-chat1";
+import { appendMessage, scrollFrameChildIntoView } from "../ui.js?v=20261222-whole1";
 import { hideIntakeChips, renderIntakeChips } from "../components/profile-chips.js";
 import { PATH_MODE, parsePathMode, pathModeLabel } from "./path-mode.js";
 import { buildClarifyingPrompt, clarifyingFallback, isFounderOrProjectPrompt, shouldAdvancePastClarifying } from "./clarifying.js";

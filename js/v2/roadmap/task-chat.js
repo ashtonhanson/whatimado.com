@@ -2,8 +2,7 @@ import { callAdvisor } from "../advisor.js";
 import { buildSharedPromptContext } from "../state/goal-brief.js";
 import { graphStore } from "../graph-store.js";
 import { appStore, touchJourney } from "../state/store.js";
-import { appendMessage, escapeHtml } from "../ui.js?v=20261221-chat1";
-import { finishReply } from "../ui/reply-typing.js";
+import { appendMessage, escapeHtml } from "../ui.js?v=20261222-whole1";
 
 /** @typedef {{ role: "user"|"assistant", content: string }} TaskMessage */
 /** @typedef {{ messages: TaskMessage[], composerDraft?: string }} TaskChatThread */
@@ -198,7 +197,7 @@ export function createTaskChatController(ui) {
     }
   }
 
-  function renderThread(missionId, animateLast = false) {
+  function renderThread(missionId) {
     const panel = chatPanel(missionId);
     const threadEl = panel?.querySelector(".v2-mission-chat__thread");
     if (!threadEl) return;
@@ -220,9 +219,8 @@ export function createTaskChatController(ui) {
       empty.textContent = "Ask anything about this step — wording, order, or what to do first.";
       threadEl.appendChild(empty);
     } else {
-      thread.messages.forEach((message, index) => {
+      thread.messages.forEach((message) => {
         appendMessage(threadEl, message.role === "user" ? "user" : "advisor", message.content, {
-          animate: animateLast && index === thread.messages.length - 1,
           skipScroll: true
         });
       });
@@ -300,7 +298,6 @@ export function createTaskChatController(ui) {
 
     const ticket = ++inflight.ticket;
     inflight.key = key;
-    let received = false;
     try {
       const reply = await callAdvisor(
         buildTaskCoachPrompt({
@@ -319,7 +316,6 @@ export function createTaskChatController(ui) {
       if (inflight.key !== key || inflight.ticket !== ticket) return;
       const finalText = reply || "I'm here — ask a more specific question about this step.";
       thread.messages.push({ role: "assistant", content: finalText });
-      received = true;
     } catch (error) {
       if (inflight.key !== key || inflight.ticket !== ticket) return;
       thread.messages.push({
@@ -335,7 +331,7 @@ export function createTaskChatController(ui) {
     touchJourney();
     flush();
     typingEl?.remove();
-    renderThread(missionId, received && openMissionId === missionId);
+    renderThread(missionId);
     layout();
   }
 
@@ -372,7 +368,6 @@ export function createTaskChatController(ui) {
       if (!(target instanceof HTMLTextAreaElement) || !target.matches(".v2-mission-chat__input")) return;
       const missionId = target.getAttribute("data-mission-chat-input");
       if (!missionId) return;
-      finishReply(chatPanel(missionId)?.querySelector(".v2-mission-chat__thread"));
       const key = storageKey(missionId);
       const thread = getTaskThread(appStore.journey, key);
       thread.composerDraft = target.value;

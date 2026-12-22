@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { typingSheetTop, typingViewport } from "../dock/typing-viewport.js";
-import { typingDelay } from "./reply-typing.js";
 
 test("Android layout resize opens the keyboard dock without subtracting the keyboard twice", () => {
   const resized = typingViewport(428, { height: 428, offsetTop: 0 }, 892);
@@ -36,14 +35,4 @@ test("the sheet keeps its snap or moves just enough for the reply and growing in
   assert.equal(typingSheetTop(223, viewport, 56, 130, 130), 144);
   assert.equal(typingSheetTop(790, viewport, 56, 130, 900), 56);
   assert.equal(typingSheetTop(790, { top: 0, bottom: 180 }, 56, 135, 900), 45);
-});
-
-test("reply cadence varies, with longer pauses after punctuation and line breaks", () => {
-  const typical = () => 0.5;
-  assert.equal(typingDelay("a", () => 0), 90);
-  assert.equal(typingDelay("a", typical), 180);
-  assert.ok(typingDelay(",", typical) > typingDelay("a", typical));
-  for (const end of [".", "?", "!", "\n"]) {
-    assert.ok(typingDelay(end, typical) > typingDelay(",", typical));
-  }
 });

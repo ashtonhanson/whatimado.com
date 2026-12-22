@@ -1,6 +1,6 @@
 import { appStore, touchJourney } from "../state/store.js";
 import { callAdvisor } from "../advisor.js";
-import { appendMessage, continuationThread, scrollFrameChildIntoView, setStatusMessage } from "../ui.js?v=20261221-chat1";
+import { appendMessage, continuationThread, scrollFrameChildIntoView, setStatusMessage } from "../ui.js?v=20261222-whole1";
 import { hideIntakeChips, renderIntakeChips } from "../components/profile-chips.js";
 import { renderPathCards } from "../components/path-cards.js";
 import {

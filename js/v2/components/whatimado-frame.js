@@ -1,5 +1,4 @@
 import { FrameDockController, SNAP } from "../frame-dock.js?v=20261222-keyboard1";
-import { finishReply } from "../ui/reply-typing.js";
 import { FrameBreatheController } from "../frame-breathe.js";
 
 import { buildFrameTemplate } from "../frame/template.js";
@@ -89,13 +88,12 @@ export class WhatimadoFrame extends HTMLElement {
     /** @type {boolean} */
     this._submittingComposer = false;
 
-    this._onComposerFocus = (event) => {
+    this._onComposerFocus = () => {
       this._pausePlaceholderCycle();
       if (this._dock?.mobileMode) {
         if (!document.body.classList.contains("is-mobile-composer-focus")) {
           this._dock._beforeFocusHeight = document.documentElement.clientHeight || window.innerHeight;
         }
-        if (event.target === this._composerInput) this._finishMainReplies();
         this._dock.cancelMobileComposerFocusRelease?.();
         window.scrollTo(0, 0);
         document.body.classList.add("is-mobile-composer-focus");
@@ -143,8 +141,7 @@ export class WhatimadoFrame extends HTMLElement {
     this._onTaskFocus = (event) => {
       if (!this._dock?.mobileMode || !event.target.matches(".v2-mission-chat__input")) return;
       if (event.type === "focusin") {
-        finishReply(event.target.closest(".v2-mission-chat").querySelector(".v2-mission-chat__thread"));
-        this._onComposerFocus(event);
+        this._onComposerFocus();
       } else {
         this._onComposerBlur(event);
       }
@@ -853,12 +850,7 @@ export class WhatimadoFrame extends HTMLElement {
     this._schedulePlaceholderCycle();
   }
 
-  _finishMainReplies() {
-    this.querySelectorAll(".v2-messages").forEach(finishReply);
-  }
-
   _onComposerInputChange() {
-    this._finishMainReplies();
     const value = this._composerInput?.value ?? "";
     if (value.trim()) {
       this._pausePlaceholderCycle();

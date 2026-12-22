@@ -115,11 +115,11 @@ V1 details:
 
 ### Chat replies and mobile typing
 
-V1 `chat-typing` · 2026-12-21
+V2 `chat-typing` · 2026-12-22
 
-- New advisor replies in main and task chat appear one character at a time, with variable 90–270 ms keystrokes and longer punctuation pauses. **Show full reply** skips the effect. Restored messages and reduced-motion views display immediately.
+- In main and task chat, show loading dots while waiting for the advisor. Display the complete reply as one message as soon as it arrives.
 - Keep the existing advisor and prompt corner treatments. On mobile, reserve a separate row for the focused composer and leave 0.75rem of breathing room at each edge of the scrollable transcript. A long reply ends with its closing lines in view. Long drafts scroll within the input.
-- The keyboard changes the space available for chat, not the selected snap or the map camera. See `js/v2/dock/mobile-keyboard.js`, `css/v2/mobile.css` and `js/v2/ui/reply-typing.js`.
+- The keyboard changes the space available for chat, not the selected snap or the map camera. See `js/v2/dock/mobile-keyboard.js`, `css/v2/mobile.css` and `js/v2/ui.js`.
 
 ## Files map
 
