@@ -1,3 +1,4 @@
+import { finishReply, typeReply } from "./ui/reply-typing.js";
 
 /** @param {string} value */
 export function escapeHtml(value) {
@@ -69,12 +70,14 @@ export function advisorSoundsUncertain(value) {
  * @param {string} content
  * @param {{
  *   typing?: boolean,
+ *   animate?: boolean,
  *   skipScroll?: boolean,
  *   messageIndex?: number,
  *   editable?: boolean
  * }} [options]
  */
 export function appendMessage(container, role, content, options = {}) {
+  finishReply(container);
   const wrap = document.createElement("div");
   wrap.className = `v2-msg v2-msg--${role} v2-text-box v2-text-box--${role === "user" ? "prompt" : "response"}${options.typing ? " v2-msg--typing" : ""}`;
 
@@ -118,6 +121,9 @@ export function appendMessage(container, role, content, options = {}) {
   }
 
   container.appendChild(wrap);
+  if (role === "advisor" && !options.typing && options.animate !== false) {
+    typeReply(container, wrap, !options.skipScroll || container.matches(".v2-mission-chat__thread"));
+  }
 
   if (!options.skipScroll) {
     scrollFrameChildIntoView(wrap, { toEnd: true });

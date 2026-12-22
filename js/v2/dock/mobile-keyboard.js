@@ -1,49 +1,70 @@
 import { SNAP } from "./constants.js";
-import { measureCssVarLength, measureKeyboardInset } from "../layout/measure-css-var.js";
+import { measureCssVarLength } from "../layout/measure-css-var.js";
+import { typingSheetTop, typingViewport } from "./typing-viewport.js";
 import { syncMobileFocusLift, syncMobileReadingMap } from "./mobile-focus-lift.js?v=20261201-kicker-group11";
 
-/** Minimum sheet height (drag rail + composer) so the prompt cannot collapse away. */
-const MIN_KEYBOARD_SHEET_H = 132;
 /** Ignore brief inset=0 blips while iOS is still opening/closing the keyboard. */
 const KEYBOARD_CLOSE_GRACE_MS = 220;
 
+function currentViewport(controller) {
+  return typingViewport(
+    window.innerHeight,
+    window.visualViewport,
+    controller._beforeFocusHeight,
+    navigator.virtualKeyboard?.boundingRect
+  );
+}
+
+function replyContext(frame) {
+  const task = frame.querySelector(".v2-mission-chat__input:focus")?.closest(".v2-mission-chat");
+  const thread = task?.querySelector(".v2-mission-chat__thread");
+  const messages = thread
+    ? thread.querySelectorAll(".v2-msg--advisor:not(.v2-msg--typing)")
+    : frame.querySelectorAll(".v2-messages > .v2-msg--advisor:not(.v2-msg--typing)");
+  const reply = messages[messages.length - 1];
+  return { reply, thread, target: task?.querySelector(".v2-mission-chat__composer") ?? reply };
+}
+
+// Cards and missions can follow the last answer. Align the actual answer,
+// not the end of the entire sheet, without scrolling the page or the map.
+function showReply(controller) {
+  if (controller._replyScrollFrame) return;
+  controller._replyScrollFrame = requestAnimationFrame(() => {
+    controller._replyScrollFrame = null;
+    if (!document.body.classList.contains("is-mobile-composer-focus")) return;
+    const frame = controller.frameEl;
+    // Android may leave the textarea scrolled to the first line after autosizing.
+    // Don't override the caret when the user is editing earlier text.
+    const input = frame.composerInput;
+    if (document.activeElement === input && input.selectionStart === input.value.length) {
+      input.scrollTop = input.scrollHeight;
+    }
+    const body = frame.querySelector(".whatimado-frame__body");
+    const { target, thread } = replyContext(frame);
+    if (!body || !target?.getClientRects().length) return;
+    if (thread) thread.scrollTop = thread.scrollHeight;
+    const delta = target.getBoundingClientRect().bottom - body.getBoundingClientRect().bottom + 12;
+    body.scrollTo({ top: body.scrollTop + delta, behavior: "instant" });
+  });
+}
+
 /**
- * Pin prompt above the software keyboard (Visual Viewport inset).
- * Always re-lock document scroll first — iOS scrolls the page on focus.
- *
- * Inside a mission (chat sheet / reading): keep the frame top frozen and only
- * raise the bottom above the keyboard so the composer stays visible. Do not
- * re-anchor top or refit the map — that was jumping the sheet and scaling the
- * constellation into the menu bar.
+ * Pin the composer to the unobscured viewport. The map camera stays frozen;
+ * the sheet can borrow vertical space for the last reply and multiline input.
  */
 export function syncMobileKeyboard(controller) {
   if (!controller._mobileMode) return;
 
-  const inset = measureKeyboardInset();
-  document.documentElement.style.setProperty("--v2-keyboard-inset", `${inset}px`);
-
-  const keyboardOpen = inset > 48;
-  const typing =
-    controller.activeSnap === SNAP.MOBILE_FOCUS ||
-    controller.frameEl.classList.contains("is-mobile-typing");
-  const chatReading =
-    Boolean(controller._mobileChatSheet) &&
-    (controller.activeSnap === SNAP.MOBILE_COLLAPSED ||
-      controller.activeSnap === SNAP.MOBILE_EXPANDED ||
-      controller.frameEl.classList.contains("is-mobile-reading"));
-  const openHome = document.body.dataset.phase === "open" && !controller._mobileChatSheet;
+  const frame = controller.frameEl;
   const focused = document.body.classList.contains("is-mobile-composer-focus");
-
+  const viewport = currentViewport(controller);
+  document.documentElement.style.setProperty("--v2-keyboard-inset", `${viewport.inset}px`);
   if (focused) {
     syncMobileFocusLift(controller);
+    showReply(controller);
   }
 
-  /*
-   * Any focused composer with the keyboard open must stay docked above the keys.
-   * Requiring only typing/reading snaps left some states undocked, so the sheet
-   * vanished when iOS resized the visual viewport.
-   */
-  if (keyboardOpen && focused) {
+  if (viewport.open && focused) {
     if (controller._keyboardCloseTimer != null) {
       window.clearTimeout(controller._keyboardCloseTimer);
       controller._keyboardCloseTimer = null;
@@ -52,65 +73,41 @@ export function syncMobileKeyboard(controller) {
     const gap = measureCssVarLength("--v2-mobile-keyboard-gap") || 12;
     const promptDrop = measureCssVarLength("--v2-mobile-prompt-drop") || 8;
     const headerH = measureCssVarLength("--v2-mobile-header-h") || 56;
-    const vv = window.visualViewport;
-    // Pin to the visual viewport bottom (not layout viewport) so the prompt
-    // stays above the keyboard even when Safari shifts offsetTop.
-    const visualBottomGap = vv
-      ? Math.max(0, window.innerHeight - (vv.offsetTop + vv.height))
-      : inset;
-    const bottom = Math.max(0, visualBottomGap + gap - promptDrop);
-
-    controller._keyboardDocked = true;
-    controller.frameEl.classList.add("is-mobile-keyboard");
-    controller.frameEl.style.bottom = `${bottom}px`;
-    /* bottom already tracks visualViewport; do not translateY(offsetTop) — that
-     * pushed the fixed sheet below the visible area and hid the prompt. */
-    controller.frameEl.style.removeProperty("transform");
-
-    /*
-     * Chat reading / expanded: freeze top, raise bottom above the keys.
-     * Open-home prompt strip: bottom-dock above the keys (top:auto) and drop any
-     * fixed height so typed text stays visible in the composer.
-     */
-    const openHomeRaised =
-      openHome &&
-      (controller.frameEl.classList.contains("is-mobile-reading") ||
-        controller.frameEl.classList.contains("is-mobile-expanded") ||
-        controller.activeSnap === SNAP.MOBILE_EXPANDED);
-    if (chatReading || openHomeRaised || (!typing && controller._mobileChatSheet)) {
-      if (!Number.isFinite(controller._keyboardFrozenTop)) {
-        const styled = Number.parseFloat(controller.frameEl.style.top);
-        const currentTop = Number.isFinite(styled)
-          ? styled
-          : controller.frameEl.getBoundingClientRect().top;
-        controller._keyboardFrozenTop = Math.max(0, currentTop);
-      }
-      const maxTop = Math.max(headerH + 8, window.innerHeight - bottom - MIN_KEYBOARD_SHEET_H);
-      const top = Math.min(controller._keyboardFrozenTop, maxTop);
-      controller.frameEl.style.top = `${top}px`;
-    } else {
-      controller._keyboardFrozenTop = null;
-      controller.frameEl.style.removeProperty("top");
-      if (openHome && typing) {
-        controller.frameEl.style.removeProperty("height");
-        controller.frameEl.classList.remove("is-mobile-sheet-floored");
-      }
+    const clearance = Math.max(0, gap - promptDrop);
+    const hasChat = controller._mobileChatSheet || frame.classList.contains("has-chat");
+    if (!controller._keyboardDocked) {
+      controller._keyboardFrozenTop = frame.getBoundingClientRect().top;
     }
-
+    controller._keyboardDocked = true;
+    frame.classList.add("is-mobile-keyboard");
     document.body.classList.add("is-mobile-keyboard-open");
-    /* Focus lift is a no-op for chat / open-home sheets (map frozen); still lock scroll. */
-    syncMobileFocusLift(controller);
+    frame.style.bottom = `${viewport.inset + clearance}px`;
+    frame.style.removeProperty("height");
+    frame.style.removeProperty("transform");
+    const available = viewport.bottom - viewport.top;
+    frame.style.setProperty("--typing-max-height", `${Math.max(40, Math.min(160, available * 0.25))}px`);
+    if (hasChat) {
+      const { reply, thread, target } = replyContext(frame);
+      const chrome = frame.querySelector(".whatimado-frame__composer").offsetHeight +
+        frame.querySelector(".whatimado-frame__drag-rail").offsetHeight +
+        frame.querySelector(".whatimado-frame__resources-fold").offsetHeight + clearance;
+      const replyHeight = (reply?.offsetHeight ?? 0) + (thread ? target.offsetHeight + 12 : 0);
+      const top = typingSheetTop(controller._keyboardFrozenTop, viewport, headerH, chrome, replyHeight);
+      frame.style.top = `${top}px`;
+    } else {
+      frame.style.top = "auto";
+    }
     return;
   }
 
-  if (focused && !keyboardOpen) {
+  if (focused) {
     if (controller._keyboardDocked) {
       // Debounce: iOS often reports inset 0 for a frame while the keyboard is settling.
       if (controller._keyboardCloseTimer == null) {
         controller._keyboardCloseTimer = window.setTimeout(() => {
           controller._keyboardCloseTimer = null;
           if (!document.body.classList.contains("is-mobile-composer-focus")) return;
-          if (measureKeyboardInset() > 48) {
+          if (currentViewport(controller).open) {
             syncMobileKeyboard(controller);
             return;
           }

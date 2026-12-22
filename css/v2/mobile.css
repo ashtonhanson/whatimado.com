@@ -1318,59 +1318,40 @@
     padding-top: 0.45rem;
   }
 
-  /*
-   * Bottom-dock the prompt strip above the keys for chat map-focus and for the
-   * open-home landing strip (not the raised 3/4 sheet).
-   */
-  body.v2-app:not([data-phase="open"]) whatimado-frame.is-mobile-docked.is-mobile-keyboard:not(.is-mobile-reading),
-  body.v2-app[data-phase="open"] whatimado-frame.is-mobile-docked.is-mobile-keyboard.is-mobile-typing:not(.is-mobile-reading):not(.is-mobile-expanded) {
-    top: auto !important;
-    transition: none;
-    min-height: 5.5rem;
-  }
-
-  body.v2-app[data-phase="open"] whatimado-frame.is-mobile-docked.is-mobile-keyboard.is-mobile-reading,
-  body.v2-app[data-phase="open"] whatimado-frame.is-mobile-docked.is-mobile-keyboard.is-mobile-expanded {
-    transition: none;
-  }
-
-  /* Keep the composer painted above the keys while the landing strip is docked. */
-  body.v2-app[data-phase="open"] whatimado-frame.is-mobile-docked.is-mobile-keyboard.is-mobile-typing:not(.is-mobile-reading) .whatimado-frame__composer {
-    position: absolute;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    z-index: 5;
-    background: var(--v2-frame-glass-bg, rgba(8, 16, 28, 0.92));
-  }
-
-  body.v2-app[data-phase="open"] whatimado-frame.is-mobile-docked.is-mobile-keyboard.is-mobile-typing:not(.is-mobile-reading) .whatimado-frame__composer-input {
-    color: #fff;
-    caret-color: #fff;
-    -webkit-text-fill-color: #fff;
-  }
-
-  /*
-   * Mission reading + keyboard: hold the sheet's top edge; only bottom rises so
-   * the composer stays visible above the keys. Map chrome is frozen in JS.
-   */
-  whatimado-frame.is-mobile-docked.is-mobile-keyboard.is-mobile-reading {
-    transition: none;
-  }
-
-  whatimado-frame.is-mobile-docked.is-mobile-keyboard.is-mobile-reading .whatimado-frame__inner {
-    min-height: 5.5rem;
-  }
-
+  /* Keep the row in flow even when Android dismisses the keyboard without blur. */
+  body.is-mobile-composer-focus whatimado-frame.is-mobile-docked.has-chat .whatimado-frame__composer,
   whatimado-frame.is-mobile-docked.is-mobile-keyboard .whatimado-frame__composer {
-    flex-shrink: 0;
-    position: absolute;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    z-index: 5;
-    background: transparent;
-    border-top: none;
+    position: relative;
+    flex: none;
+    margin-top: auto;
+  }
+
+  whatimado-frame.is-mobile-docked.is-mobile-keyboard .whatimado-frame__composer-input {
+    min-width: 0;
+    max-height: var(--typing-max-height, 160px);
+    overflow-y: auto !important;
+  }
+
+  whatimado-frame.is-mobile-docked.is-mobile-keyboard.has-chat.is-mobile-typing:not(.is-mobile-reading) .whatimado-frame__body-wrap {
+    min-height: 0;
+  }
+
+  body.is-mobile-composer-focus whatimado-frame.is-mobile-docked .whatimado-frame__body {
+    padding-block: 0.75rem;
+    scroll-behavior: auto;
+    -webkit-mask-image: linear-gradient(transparent, #000 0.75rem);
+    mask-image: linear-gradient(transparent, #000 0.75rem);
+  }
+
+  body.is-mobile-composer-focus whatimado-frame .whatimado-frame__body-wrap::before,
+  body.is-mobile-composer-focus whatimado-frame .whatimado-frame__body-wrap::after,
+  body.is-mobile-composer-focus whatimado-frame .whatimado-frame__composer::before,
+  body.is-mobile-composer-focus whatimado-frame.is-mobile-docked.has-chat:has(.v2-mission-chat__input:focus) .whatimado-frame__composer {
+    display: none;
+  }
+
+  .v2-mission-chat__input {
+    font-size: 16px;
   }
 
   /*
@@ -1395,7 +1376,8 @@
   }
 
   whatimado-frame.is-mobile-docked.is-mobile-keyboard .whatimado-frame__inner {
-    min-height: 5.5rem;
+    min-height: 0;
+    max-height: none;
   }
 
   body.is-mobile-keyboard-open .v2-rail--left {

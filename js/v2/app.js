@@ -1,5 +1,5 @@
 import { initBrand } from "./config.js";
-import { initChatFlow } from "./ui/chat-flow.js?v=20261201-kicker-group11";
+import { initChatFlow } from "./ui/chat-flow.js?v=20261221-chat1";
 import { initNeonShine } from "./neon-shine.js";
 import { initNavRailToggle } from "./rail-toggle.js";
 import { initMobileNav } from "./mobile-nav.js";
@@ -12,7 +12,7 @@ import { initShareMeta } from "./share-meta.js";
 import { initAmbientOrbs } from "./ambient-orbs.js?v=20261201-kicker-group11";
 
 await initBrand();
-await import("./components/whatimado-frame.js?v=20261201-kicker-group11");
+await import("./components/whatimado-frame.js?v=20261221-chat1");
 await import("./components/whatimado-map.js?v=20261201-kicker-group11");
 
 /** @type {import("./components/whatimado-frame.js").WhatimadoFrame|null} */

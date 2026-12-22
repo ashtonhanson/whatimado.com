@@ -1,4 +1,5 @@
-import { FrameDockController, SNAP } from "../frame-dock.js?v=20261201-kicker-group11";
+import { FrameDockController, SNAP } from "../frame-dock.js?v=20261221-chat1";
+import { finishReply } from "../ui/reply-typing.js";
 import { FrameBreatheController } from "../frame-breathe.js";
 
 import { buildFrameTemplate } from "../frame/template.js";
@@ -88,10 +89,13 @@ export class WhatimadoFrame extends HTMLElement {
     /** @type {boolean} */
     this._submittingComposer = false;
 
-    this._onComposerFocus = () => {
+    this._onComposerFocus = (event) => {
       this._pausePlaceholderCycle();
-      if (this._suppressMobileFocusGlide) return;
       if (this._dock?.mobileMode) {
+        if (!document.body.classList.contains("is-mobile-composer-focus")) {
+          this._dock._beforeFocusHeight = window.innerHeight;
+        }
+        if (event.target === this._composerInput) this._finishMainReplies();
         this._dock.cancelMobileComposerFocusRelease?.();
         window.scrollTo(0, 0);
         document.body.classList.add("is-mobile-composer-focus");
@@ -109,14 +113,14 @@ export class WhatimadoFrame extends HTMLElement {
           window.scrollTo(0, 0);
           this._dock?.syncMobileKeyboard();
         }, 250);
-        if (this._dock.activeSnap === SNAP.MOBILE_FOCUS) return;
+        if (this._suppressMobileFocusGlide || this._dock.activeSnap === SNAP.MOBILE_FOCUS) return;
         // Chat stays at the ¾ reading snap so the constellation stays above
         // the frame and the sheet does not drop to the floor while typing.
         if (this._dock._mobileChatSheet) return;
         // Open home (landing / 3/4): keep the current sheet — do not glide or reflow.
         if (document.body.dataset.phase === "open") return;
       }
-      this._dock?.mobileGlideToTyping();
+      if (!this._suppressMobileFocusGlide) this._dock?.mobileGlideToTyping();
     };
     this._onComposerBlur = (event) => {
       // Clicking Send blurs the textarea first and can steal the click — ignore.
@@ -136,6 +140,15 @@ export class WhatimadoFrame extends HTMLElement {
       this._maybeResumePlaceholderCycle();
     };
     this._onComposerInput = () => this._onComposerInputChange();
+    this._onTaskFocus = (event) => {
+      if (!this._dock?.mobileMode || !event.target.matches(".v2-mission-chat__input")) return;
+      if (event.type === "focusin") {
+        finishReply(event.target.closest(".v2-mission-chat").querySelector(".v2-mission-chat__thread"));
+        this._onComposerFocus(event);
+      } else {
+        this._onComposerBlur(event);
+      }
+    };
     this._onBodyScroll = () => {
       this._updateScrollFade();
       this._updateCustomScrollbar();
@@ -160,6 +173,8 @@ export class WhatimadoFrame extends HTMLElement {
     this._composerInput?.addEventListener("focus", this._onComposerFocus);
     this._composerInput?.addEventListener("blur", this._onComposerBlur);
     this._composerInput?.addEventListener("input", this._onComposerInput);
+    this._body?.addEventListener("focusin", this._onTaskFocus);
+    this._body?.addEventListener("focusout", this._onTaskFocus);
     this._body?.addEventListener("scroll", this._onBodyScroll, { passive: true });
     this._body?.addEventListener("wheel", this._onWheel, { passive: false });
     this._body?.addEventListener("touchstart", this._onTouchStart, { passive: true });
@@ -182,6 +197,8 @@ export class WhatimadoFrame extends HTMLElement {
     this._composerInput?.removeEventListener("focus", this._onComposerFocus);
     this._composerInput?.removeEventListener("blur", this._onComposerBlur);
     this._composerInput?.removeEventListener("input", this._onComposerInput);
+    this._body?.removeEventListener("focusin", this._onTaskFocus);
+    this._body?.removeEventListener("focusout", this._onTaskFocus);
     this._sendBtn?.removeEventListener("pointerdown", this._onSendPointerDown);
     this._scrollBottomBtn?.removeEventListener("click", this._onScrollBottomClick);
     this._resourcesStickyBtn?.removeEventListener("click", this._onResourcesStickyClick);
@@ -836,7 +853,12 @@ export class WhatimadoFrame extends HTMLElement {
     this._schedulePlaceholderCycle();
   }
 
+  _finishMainReplies() {
+    this.querySelectorAll(".v2-messages").forEach(finishReply);
+  }
+
   _onComposerInputChange() {
+    this._finishMainReplies();
     const value = this._composerInput?.value ?? "";
     if (value.trim()) {
       this._pausePlaceholderCycle();
@@ -845,7 +867,9 @@ export class WhatimadoFrame extends HTMLElement {
     }
     scheduleComposerDraftSave(value);
     this._autosizeComposer();
-    if (this._dock?.mobileMode && document.body.classList.contains("is-mobile-composer-focus")) {
+    if (this._dock?.mobileMode && document.activeElement === this._composerInput) {
+      // Android can resume the IME on an already focused textarea without another focus event.
+      document.body.classList.add("is-mobile-composer-focus");
       this._relockMobileTypingScroll();
       requestAnimationFrame(() => this._relockMobileTypingScroll());
     }
@@ -877,18 +901,15 @@ export class WhatimadoFrame extends HTMLElement {
     el.style.height = "auto";
     const styles = window.getComputedStyle(el);
     const maxH = Number.parseFloat(styles.maxHeight);
-    const next = el.scrollHeight;
+    // scrollHeight includes padding, but not the border of a border-box input.
+    const border = this._dock?.mobileMode && styles.boxSizing === "border-box" ? el.offsetHeight - el.clientHeight : 0;
+    const next = el.scrollHeight + border;
     if (Number.isFinite(maxH) && maxH > 0) {
       el.style.height = `${Math.min(next, maxH)}px`;
       el.style.overflowY = next > maxH ? "auto" : "hidden";
     } else {
       el.style.height = `${next}px`;
       el.style.overflowY = "hidden";
-    }
-
-    // Keyboard-docked mobile frame grows; re-pin so hero stays above prompt.
-    if (this._dock?.mobileMode && document.body.classList.contains("is-mobile-composer-focus")) {
-      this._dock.syncMobileKeyboard();
     }
   }
 
@@ -907,7 +928,7 @@ export class WhatimadoFrame extends HTMLElement {
   }
 
   _onKeydown = (event) => {
-    if (event.key === "Enter" && !event.shiftKey) {
+    if (event.key === "Enter" && !event.shiftKey && !event.isComposing && event.keyCode !== 229) {
       event.preventDefault();
       this._composerForm?.requestSubmit();
     }

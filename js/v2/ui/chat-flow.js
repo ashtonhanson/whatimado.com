@@ -8,7 +8,7 @@ import {
   scrollFrameChildIntoView,
   setStatusMessage,
   syncFrameHasChat
-} from "../ui.js";
+} from "../ui.js?v=20261221-chat1";
 import { notifyFrameLayout } from "../layout/notify-frame-layout.js";
 import { MOBILE_GLIDE_EASE_MS, MOBILE_MQ, SNAP } from "../dock/constants.js";
 import { appStore, resetAppStore, touchJourney } from "../state/store.js";
@@ -42,15 +42,15 @@ import { readSession } from "../state/guest-account.js";
 import { closeActivePageIfOpen } from "./pages.js";
 import { journeyHasActiveWork, newMapConfirmMessage } from "./journey-work.js";
 import { confirmStartNewMap } from "./new-map-dialog.js";
-import { createIntakeController } from "../intake/session.js";
-import { createPathMapController } from "../map/session.js";
+import { createIntakeController } from "../intake/session.js?v=20261221-chat1";
+import { createPathMapController } from "../map/session.js?v=20261221-chat1";
 import { fallbackIdeas } from "../map/ideas.js";
-import { createConfirmGateController } from "../roadmap/session.js";
+import { createConfirmGateController } from "../roadmap/session.js?v=20261221-chat1";
 import { createMissionsController } from "../roadmap/missions.js";
 import { applyStructuredMissionUpdate, buildDifficultyPrompt, fallbackDifficultyUpdate, parseDifficultyUpdate } from "../roadmap/difficulty.js";
 import { canRoadmapUndo, pushRoadmapUndo } from "../roadmap/roadmap-undo.js";
 import { createDraftsController } from "../roadmap/drafts.js";
-import { createTaskChatController } from "../roadmap/task-chat.js";
+import { createTaskChatController } from "../roadmap/task-chat.js?v=20261221-chat1";
 import { highlightIdsForChatFocus, hoverChatTargetId, resolveMapNodeActivation } from "../roadmap/map-chat-focus.js";
 import { bindChatMapFollow } from "../roadmap/chat-map-follow.js";
 
@@ -849,6 +849,7 @@ export function initChatFlow(ctx) {
     journey.messages.forEach((turn, index) => {
       const host = index < breakAt ? messagesEl : tailEl || messagesEl;
       appendMessage(host, turn.role === "user" ? "user" : "advisor", turn.content, {
+        animate: false,
         skipScroll: true,
         messageIndex: index,
         editable: turn.role === "user"
@@ -935,7 +936,7 @@ export function initChatFlow(ctx) {
         thread,
         "advisor",
         "I saved your edit, but could not refresh the reply. Send another message when you are ready.",
-        { messageIndex }
+        { messageIndex, animate: false }
       );
       appStore.journey.messages.push({
         role: "assistant",
@@ -957,6 +958,7 @@ export function initChatFlow(ctx) {
     for (const turn of DEMO_CHAT) {
       const messageIndex = appStore.journey.messages.length;
       appendMessage(messagesEl, turn.role, turn.content, {
+        animate: false,
         messageIndex,
         editable: turn.role === "user"
       });
@@ -980,7 +982,7 @@ export function initChatFlow(ctx) {
     }
     const intro = "Here are a few directions that could fit — tap a node or card to explore.";
     const introIndex = appStore.journey.messages.length;
-    appendMessage(messagesEl, "advisor", intro, { messageIndex: introIndex, skipScroll: true });
+    appendMessage(messagesEl, "advisor", intro, { messageIndex: introIndex, skipScroll: true, animate: false });
     appStore.journey.messages.push({ role: "assistant", content: intro });
     applyPathsToMap();
     settleFrameAfterPathsReady();
@@ -997,6 +999,7 @@ export function initChatFlow(ctx) {
     journey.messages.forEach((turn, index) => {
       const host = index < breakAt ? messagesEl : tailEl || messagesEl;
       appendMessage(host, turn.role === "user" ? "user" : "advisor", turn.content, {
+        animate: false,
         skipScroll: true,
         messageIndex: index,
         editable: turn.role === "user"
@@ -1217,7 +1220,7 @@ export function initChatFlow(ctx) {
           thread,
           "advisor",
           `I couldn't reach the advisor right now (${error?.message || "unknown error"}). Check your connection or OpenRouter balance.`,
-          { messageIndex: errIndex }
+          { messageIndex: errIndex, animate: false }
         );
         layout();
         flushPersist();

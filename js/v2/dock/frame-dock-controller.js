@@ -27,7 +27,7 @@ import {
   syncMobileReadingMap,
   unpinMobileReadingMap
 } from "./mobile-focus-lift.js?v=20261201-kicker-group11";
-import { clearKeyboardDock, syncMobileKeyboard } from "./mobile-keyboard.js?v=20261201-kicker-group11";
+import { clearKeyboardDock, syncMobileKeyboard } from "./mobile-keyboard.js?v=20261221-chat1";
 import { measureCssVarLength } from "../layout/measure-css-var.js";
 
 export class FrameDockController {
@@ -87,6 +87,8 @@ export class FrameDockController {
     this._mobileChatSheet = false;
     /** @type {boolean} */
     this._keyboardDocked = false;
+    this._beforeFocusHeight = 0;
+    this._replyScrollFrame = null;
     /** Frozen frame top (px) while the keyboard is open on a chat sheet. */
     this._keyboardFrozenTop = null;
     /** @type {number|null} */
@@ -113,7 +115,7 @@ export class FrameDockController {
   }
 
   _bindMobileViewportWatch() {
-    if (this._mobileViewportHandler || !window.visualViewport) return;
+    if (this._mobileViewportHandler) return;
 
     this._mobileViewportHandler = () => {
       if (!this._mobileMode || !this.mainEl) return;
@@ -145,15 +147,21 @@ export class FrameDockController {
       this.remeasure();
     };
 
-    window.visualViewport.addEventListener("resize", this._mobileViewportHandler);
-    window.visualViewport.addEventListener("scroll", this._mobileViewportHandler);
+    window.visualViewport?.addEventListener("resize", this._mobileViewportHandler);
+    window.visualViewport?.addEventListener("scroll", this._mobileViewportHandler);
+    window.addEventListener("resize", this._mobileViewportHandler);
+    navigator.virtualKeyboard?.addEventListener("geometrychange", this._mobileViewportHandler);
     window.addEventListener("orientationchange", this._mobileOrientationHandler);
   }
 
   _unbindMobileViewportWatch() {
-    if (!this._mobileViewportHandler || !window.visualViewport) return;
-    window.visualViewport.removeEventListener("resize", this._mobileViewportHandler);
-    window.visualViewport.removeEventListener("scroll", this._mobileViewportHandler);
+    if (!this._mobileViewportHandler) return;
+    window.visualViewport?.removeEventListener("resize", this._mobileViewportHandler);
+    window.visualViewport?.removeEventListener("scroll", this._mobileViewportHandler);
+    window.removeEventListener("resize", this._mobileViewportHandler);
+    navigator.virtualKeyboard?.removeEventListener("geometrychange", this._mobileViewportHandler);
+    cancelAnimationFrame(this._replyScrollFrame);
+    this._replyScrollFrame = null;
     this._mobileViewportHandler = null;
     if (this._mobileOrientationHandler) {
       window.removeEventListener("orientationchange", this._mobileOrientationHandler);
@@ -442,7 +450,7 @@ export class FrameDockController {
    * Expand bottom-anchored reading sheet as messages accumulate.
    */
   growForContent() {
-    if (!this._mobileMode || !this.mainEl || this._dragging || this._gliding || this._settling) {
+    if (!this._mobileMode || !this.mainEl || this._keyboardDocked || this._dragging || this._gliding || this._settling) {
       return;
     }
 

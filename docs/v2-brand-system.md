@@ -113,6 +113,14 @@ V1 details:
 - **Files.** `js/v2/dock/frame-dock-controller.js` (`_applyOpenHomeCompactMobile`), `js/v2/map/pan.js` (`openHomeGroupFit`), `css/v2/mobile.css` (three-quarter rules), `css/v2/tokens.css`.
 - **Known limit.** On a 667px-tall phone with a tall keyboard the prompt frame can cover part of the group while typing. The group is intact when the keyboard closes.
 
+### Chat replies and mobile typing
+
+V1 `chat-typing` · 2026-12-21
+
+- New advisor replies in main and task chat appear one character at a time, with variable 90–270 ms keystrokes and longer punctuation pauses. **Show full reply** skips the effect. Restored messages and reduced-motion views display immediately.
+- Keep the existing advisor and prompt corner treatments. On mobile, reserve a separate row for the focused composer and leave 0.75rem of breathing room at each edge of the scrollable transcript. A long reply ends with its closing lines in view. Long drafts scroll within the input.
+- The keyboard changes the space available for chat, not the selected snap or the map camera. See `js/v2/dock/mobile-keyboard.js`, `css/v2/mobile.css` and `js/v2/ui/reply-typing.js`.
+
 ## Files map
 
 | Concern | Files |
