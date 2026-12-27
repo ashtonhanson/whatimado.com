@@ -13,7 +13,7 @@ import { initAmbientOrbs } from "./ambient-orbs.js?v=20261201-kicker-group11";
 
 await initBrand();
 await import("./components/whatimado-frame.js?v=20261222-whole1");
-await import("./components/whatimado-map.js?v=20261222-goal1");
+await import("./components/whatimado-map.js?v=20261226-zoom8");
 
 /** @type {import("./components/whatimado-frame.js").WhatimadoFrame|null} */
 const frameEl = document.getElementById("dynamic-frame");

@@ -121,6 +121,14 @@ V2 `chat-typing` · 2026-12-22
 - Keep the existing advisor and prompt corner treatments. On mobile, reserve a separate row for the focused composer and leave 0.75rem of breathing room at each edge of the scrollable transcript. A long reply ends with its closing lines in view. Long drafts scroll within the input.
 - The keyboard changes the space available for chat, not the selected snap or the map camera. See `js/v2/dock/mobile-keyboard.js`, `css/v2/mobile.css` and `js/v2/ui.js`.
 
+### Map zoom and titles
+
+V1 `map-zoom-overview` · 2026-12-26
+
+- Default framing stays the current 3/4 neighborhood. Pinch or wheel can zoom out to `ZOOM_OVERVIEW_MIN` (0.06) so the whole node map can sit in the band, and so any state can shrink the map.
+- Titles keep an 8px pad from their dots and from each other. After pan or zoom, overlapping or crowded roadmap titles are nudged apart, and stay near their own dots. At the fitted zoom, titles keep their current size. Zoomed out, they shrink with the map. On the landing map, a title that still collides after a deep zoom-out is hidden so the words do not stack.
+- Files: `js/v2/map/constants.js`, `js/v2/map/callouts.js`, `js/v2/components/whatimado-map/index.js`.
+
 ## Files map
 
 | Concern | Files |

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { placeTitlesAbove, separateHomeTitles, trailNodeIds } from "./callouts.js";
+import { keepRoadmapTitlesNearNodes, placeTitlesAbove, separateHomeTitles, separateRoadmapTitles, trailNodeIds } from "./callouts.js";
 
 test("landing titles never overlap, even through the idle float", () => {
   const dot = (nx, ny) => ({ nx, ny, nr: 6 });
@@ -69,4 +69,41 @@ test("trail runs from You through the roadmap and mission down to the task", () 
   assert.deepEqual(trailNodeIds(edges, "start", "t2"), ["start", "path-a", "milestone-0", "milestone-1", "t1", "t2"]);
   assert.deepEqual(trailNodeIds(edges, "start", "milestone-0"), ["start", "path-a", "milestone-0"]);
   assert.deepEqual(trailNodeIds(edges, "start", "missing"), []);
+});
+
+test("roadmap titles keep a pad between them after they are pulled apart", () => {
+  const items = [
+    { nx: 80, ny: 40, left: 40, top: 20, w: 70, h: 16 },
+    { nx: 80, ny: 58, left: 42, top: 30, w: 70, h: 16 }
+  ];
+  separateRoadmapTitles(items, 8);
+  const [a, b] = items[0].top <= items[1].top ? items : [items[1], items[0]];
+  assert.ok(a.top + a.h + 8 <= b.top + 0.01);
+});
+
+test("a roadmap title that walked across the map returns to its own node", () => {
+  const items = [{ nx: 80, ny: 40, nr: 6, side: "right", left: 220, top: 32, w: 70, h: 16 }];
+  keepRoadmapTitlesNearNodes(items, 8);
+  assert.equal(items[0].left, 80 + 6 + 8);
+  assert.equal(items[0].top, 40 - 8);
+});
+
+test("roadmap titles move off a fixed goal title", () => {
+  const items = [{ nx: 80, ny: 40, left: 40, top: 20, w: 70, h: 16 }];
+  separateRoadmapTitles(items, 8, [{ left: 50, top: 22, w: 40, h: 16 }]);
+  const title = items[0];
+  const goal = { left: 50, right: 90, top: 22, bottom: 38 };
+  const overlapX = Math.min(title.left + title.w, goal.right) - Math.max(title.left, goal.left);
+  const overlapY = Math.min(title.top + title.h, goal.bottom) - Math.max(title.top, goal.top);
+  assert.ok(overlapX <= 0 || overlapY <= 0);
+});
+
+test("roadmap titles that sit too close are given the same pad", () => {
+  const items = [
+    { nx: 80, ny: 40, left: 40, top: 20, w: 70, h: 16 },
+    { nx: 80, ny: 58, left: 42, top: 38, w: 70, h: 16 }
+  ];
+  separateRoadmapTitles(items, 8);
+  const [a, b] = items[0].top <= items[1].top ? items : [items[1], items[0]];
+  assert.ok(a.top + a.h + 8 <= b.top + 0.01);
 });

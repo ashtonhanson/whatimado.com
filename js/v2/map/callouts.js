@@ -241,6 +241,8 @@ function stepRightPastDots(item, dots, gap = 5) {
     let moved = false;
     for (const dot of dots) {
       if (dot === item) continue;
+      /* A zoomed-out map packs later columns close. Do not walk a title across them. */
+      if (Math.hypot(dot.nx - item.nx, dot.ny - item.ny) > Math.max(40, item.w + 16)) continue;
       const r = (dot.nr || 6) + 3;
       if (dot.nx + r <= item.left || dot.nx - r >= item.left + item.w) continue;
       if (dot.ny + r <= item.top || dot.ny - r >= item.top + item.h) continue;
@@ -268,9 +270,9 @@ function stackRightTitles(items) {
     });
   };
   for (const item of sorted) {
-    const prev = stack.find((other) => spanX(other, item) && item.top < other.top + other.h + 2);
+    const prev = stack.find((other) => spanX(other, item) && item.top < other.top + other.h + 8);
     if (prev) {
-      const floor = Math.max(...stack.filter((other) => spanX(other, item)).map((other) => other.top + other.h + 2));
+      const floor = Math.max(...stack.filter((other) => spanX(other, item)).map((other) => other.top + other.h + 8));
       item.top = Math.max(item.top, floor);
       stack.push(item);
     } else {
@@ -536,4 +538,98 @@ export function placeTitleBesideNode(items, bounds = null, { spineAbove = false 
     else placeSide(item, item.nx - (you?.nx ?? item.nx));
   });
   pinSpokeTitles(items, bounds);
+}
+
+/**
+ * Put a title back beside its own dot if placement walked it across the map.
+ * @param {Array<{ left: number, top: number, w: number, h: number, nx: number, ny: number, nr?: number, side?: string, hidden?: boolean }>} items
+ * @param {number} [gap]
+ */
+export function keepRoadmapTitlesNearNodes(items, gap = 8) {
+  for (const item of items) {
+    if (item.hidden) continue;
+    const cx = item.left + item.w / 2;
+    const cy = item.top + item.h / 2;
+    const maxDist = (item.nr || 6) + gap + Math.max(item.w, item.h) + 18;
+    if (Math.hypot(cx - item.nx, cy - item.ny) <= maxDist) continue;
+    if (item.side === "right") {
+      item.left = item.nx + (item.nr || 6) + gap;
+      item.top = item.ny - item.h / 2;
+    } else if (item.side === "left") {
+      item.left = item.nx - (item.nr || 6) - gap - item.w;
+      item.top = item.ny - item.h / 2;
+    } else if (item.side === "below") {
+      item.left = item.nx - item.w / 2;
+      item.top = item.ny + (item.nr || 6) + gap;
+    } else {
+      item.side = "above";
+      item.left = item.nx - item.w / 2;
+      item.top = item.ny - (item.nr || 6) - gap - item.h;
+    }
+  }
+}
+
+/**
+ * Push overlapping roadmap titles apart without moving them off their own dots.
+ * Fixed boxes (goal title, income) stay put and titles move around them.
+ * @param {Array<{ left: number, top: number, w: number, h: number, nx: number, ny: number, hidden?: boolean }>} items
+ * @param {number} [gap]
+ * @param {Array<{ left: number, top: number, w: number, h: number }>} [fixed]
+ */
+export function separateRoadmapTitles(items, gap = 8, fixed = []) {
+  const visible = items.filter((item) => !item.hidden);
+  if (!visible.length) return;
+  const titleH = visible.reduce((sum, item) => sum + item.h, 0) / visible.length;
+  /* Overview titles are tiny. An 8px pad would shove them off their dots. */
+  const pad = titleH >= 12 ? gap : Math.min(gap, Math.max(3, titleH * 0.45));
+  const origin = visible.map((item) => ({ left: item.left, top: item.top }));
+  const pinned = fixed.map((box) => ({
+    left: box.left,
+    top: box.top,
+    w: box.w,
+    h: box.h,
+    nx: box.left + box.w / 2,
+    ny: box.top + box.h / 2,
+    fixed: true
+  }));
+  const group = [...visible, ...pinned];
+  for (let pass = 0; pass < 12; pass += 1) {
+    let moved = false;
+    for (let i = 0; i < group.length; i += 1) {
+      for (let j = i + 1; j < group.length; j += 1) {
+        const a = group[i];
+        const b = group[j];
+        if (a.fixed && b.fixed) continue;
+        const overlapX = Math.min(a.left + a.w, b.left + b.w) - Math.max(a.left, b.left);
+        const overlapY = Math.min(a.top + a.h, b.top + b.h) - Math.max(a.top, b.top);
+        if (overlapX <= -pad || overlapY <= -pad) continue;
+        const first = a.ny < b.ny || (a.ny === b.ny && a.nx <= b.nx) ? a : b;
+        const second = first === a ? b : a;
+        const shiftY = (overlapY + pad) / 2;
+        const shiftX = (overlapX + pad) / 2;
+        const vertical = overlapY <= overlapX;
+        if (first.fixed) {
+          if (vertical) second.top += shiftY * 2;
+          else second.left += second.nx >= first.nx ? shiftX * 2 : -shiftX * 2;
+        } else if (second.fixed) {
+          if (vertical) first.top -= shiftY * 2;
+          else first.left += first.nx >= second.nx ? shiftX * 2 : -shiftX * 2;
+        } else if (vertical) {
+          first.top -= shiftY;
+          second.top += shiftY;
+        } else {
+          first.left -= shiftX;
+          second.left += shiftX;
+        }
+        moved = true;
+      }
+    }
+    if (!moved) break;
+  }
+  visible.forEach((item, index) => {
+    /* Wide overview titles need more than a couple of pixels to clear the next column. */
+    const maxMove = Math.max(pad * 3, item.h * 3.4, Math.min(item.w * 0.45, 36));
+    item.left = Math.min(origin[index].left + maxMove, Math.max(origin[index].left - maxMove, item.left));
+    item.top = Math.min(origin[index].top + maxMove, Math.max(origin[index].top - maxMove, item.top));
+  });
 }

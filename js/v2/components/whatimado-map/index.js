@@ -24,9 +24,8 @@ import {
   VIEW_W,
   MOBILE_MQ,
   ZOOM_MAX,
-  ZOOM_MIN,
-  ZOOM_MIN_MOBILE
-} from "../../map/constants.js";
+  ZOOM_OVERVIEW_MIN
+} from "../../map/constants.js?v=20261226-zoom8";
 import {
   driftOffset,
   escapeHtml,
@@ -38,13 +37,15 @@ import {
   trimLineToNodeEdges
 } from "../../map/geometry.js";
 import {
+  keepRoadmapTitlesNearNodes,
   missionNumberLabel,
   pinSpokeTitles,
   placeTitlesRoadmapStyle,
   separateHomeTitles,
+  separateRoadmapTitles,
   trailNodeIds,
   wrapMapLabel
-} from "../../map/callouts.js?v=20261201-kicker-group11";
+} from "../../map/callouts.js?v=20261226-zoom8";
 import { segmentVerticalSpines } from "../../map/spines.js";
 import {
   clientToSvg,
@@ -80,7 +81,7 @@ const EDGE_THICK_SCALE = 2.4;
 /** Painted height of one title line, in screen px, at every zoom. */
 const LABEL_SCREEN_PX = 20;
 /** Screen px between a dot's edge and its title, above or to the right. */
-const TITLE_GAP_PX = 5;
+const TITLE_GAP_PX = 8;
 /* Landing titles need a little air above the dot without floating far off it. */
 const HOME_TITLE_GAP_PX = 8;
 /** "My Paths" over the selected path title, relative to the title size. */
@@ -651,13 +652,11 @@ export class WhatimadoMap extends HTMLElement {
   }
 
   /**
-   * How far a pinch can shrink the map. The phone fit sits below the desktop floor,
-   * and a higher floor snaps a pinch-out larger instead of smaller.
+   * How far a pinch or wheel can shrink the map. Low enough that the whole
+   * node map can sit in the 3/4 band, and that any state can make the map small.
    */
   _pinchZoomFloor() {
-    const base = MOBILE_MQ.matches ? ZOOM_MIN_MOBILE : ZOOM_MIN;
-    const fitted = this._fitZoomFloor;
-    return typeof fitted === "number" && fitted > 0 ? Math.min(base, fitted) : base;
+    return ZOOM_OVERVIEW_MIN;
   }
 
   /** Stop following prompt frame after hero dismiss completes. */
@@ -1538,7 +1537,10 @@ export class WhatimadoMap extends HTMLElement {
       target = this._computeChatFrameGravityPan();
     }
 
-    if (typeof target.zoom === "number") this._zoom = target.zoom;
+    if (typeof target.zoom === "number") {
+      this._zoom = target.zoom;
+      if (!this._userPanned) this._fitZoomFloor = this._zoom;
+    }
     this._animatePanTo(target.panX, target.panY, animate);
   }
 
@@ -3680,9 +3682,14 @@ export class WhatimadoMap extends HTMLElement {
         texts.every((text) => (text.closest(".whatimado-map__node")?.getAttribute("data-node-id") || "").startsWith("ghost-"));
       /* Title box height on screen; the phone landing runs a few sizes smaller. */
       const phoneMission = mobile && this._liveNodes.some((node) => node.type === "mission");
-      const labelTarget = phoneMission
+      const fittedZoom = this._fitZoomFloor > 0 ? this._fitZoomFloor : this._zoom || 1;
+      const zoomScale = Math.min(1, (this._zoom || 1) / fittedZoom);
+      const fittedTarget = phoneMission
         ? Math.max(14, Math.min(LABEL_SCREEN_PX, (stageRect.bottom - this._workPictureTop()) * 0.125))
         : mobile && openHome ? LABEL_SCREEN_PX - 5 : LABEL_SCREEN_PX;
+      /* At the fitted zoom, titles keep their current size. Zoomed out, they shrink with the map. */
+      const titleFloor = zoomScale < 0.35 ? 6 : 10;
+      let labelTarget = zoomScale >= 0.98 ? fittedTarget : Math.max(titleFloor, fittedTarget * zoomScale);
       /* Phone: You and everything branching off it (spokes, unchosen paths) run two sizes smaller. */
       const youSpoke = (text) => {
         const group = text.closest(".whatimado-map__node");
@@ -3691,7 +3698,7 @@ export class WhatimadoMap extends HTMLElement {
         if ((group.getAttribute("data-node-id") || "").startsWith("option-")) return true;
         return group.classList.contains("is-roadmap") && !group.classList.contains("is-selected");
       };
-      for (let attempt = 0; attempt < 2; attempt += 1) {
+      for (let attempt = 0; attempt < 4; attempt += 1) {
         const fontPx = this._fitLabelFont(texts, labelTarget);
         if (mobile && !openHome) {
           const smaller = `${(fontPx * (labelTarget - 2)) / labelTarget}px`;
@@ -3733,16 +3740,39 @@ export class WhatimadoMap extends HTMLElement {
           items.forEach((item) => {
             if (item.hidden) item.group.classList.add("is-label-crowded");
           });
+          /* Zoomed far out, the landing fan is smaller than its titles. Hide a colliding title rather than stack the words. */
+          if (zoomScale < 0.72) {
+            const rank = (item) => (item.kind === "start" ? 3 : item.kicker ? 2 : 1);
+            for (const [a, b] of crowdedPairs(items)) {
+              if (a.hidden || b.hidden) continue;
+              const drop = rank(a) < rank(b) ? a : b;
+              drop.hidden = true;
+              drop.group.classList.add("is-label-crowded");
+            }
+          }
           break;
         }
         items.forEach((item) => clearTitleFromNodes(item, dots));
         holdTitlesOnNodes(items);
         items.forEach((item) => clearTitleFromNodes(item, dots));
         pinSpokeTitles(items, null);
-        if (!kickerDisplaced(items)) break;
-        items.forEach((item) => {
-          if (item.kicker && item.group.classList.contains("is-roadmap")) item.group.classList.add("is-kicker-off");
-        });
+        keepRoadmapTitlesNearNodes(items, TITLE_GAP_PX);
+        const goalBoxes = [...layer.querySelectorAll(".whatimado-map__goal-title, .whatimado-map__goal-income")]
+          .map((el) => el.getBoundingClientRect())
+          .filter((box) => box.width > 1 && box.height > 1)
+          .map((box) => ({ left: box.left, top: box.top, w: box.width, h: box.height }));
+        separateRoadmapTitles(items, TITLE_GAP_PX, goalBoxes);
+        const titlesOverlap = crowdedPairs(items).length > 0;
+        if (!kickerDisplaced(items) && !titlesOverlap) break;
+        if (titlesOverlap && labelTarget > 8) {
+          labelTarget = Math.max(8, labelTarget - 2);
+          this._labelFontKey = "";
+        }
+        if (kickerDisplaced(items)) {
+          items.forEach((item) => {
+            if (item.kicker && item.group.classList.contains("is-roadmap")) item.group.classList.add("is-kicker-off");
+          });
+        }
       }
       if (mobile) {
         const rank = (item) =>

@@ -28,6 +28,8 @@ export const HOME_RETURN_KICK_MAX = 1.35;
 export const ZOOM_MIN = 0.36;
 /** Phone maps are fitted even smaller. Pinch has to reach that size. */
 export const ZOOM_MIN_MOBILE = 0.28;
+/** Furthest zoom-out. Small enough that a full roadmap can sit in the 3/4 band. */
+export const ZOOM_OVERVIEW_MIN = 0.06;
 export const ZOOM_MAX = 2.45;
 export const SCALE_CENTER_X = VIEW_W / 2;
 export const SCALE_CENTER_Y = VIEW_H / 2;
