@@ -91,6 +91,8 @@ const KICKER_GAP_PX = 3;
 const MOBILE_HOME_DOT_PX = 15.6;
 /** Every phone roadmap dot paints at the open mission's size: the home dot at the mission's 0.84 rest scale. */
 const MOBILE_ROADMAP_DOT_PX = MOBILE_HOME_DOT_PX * 0.84;
+/** Last landing path-dot size, so a chosen roadmap can paint the same node. */
+const HOME_DOT_STORE = "whatimado_home_dot_px";
 /** Thumb target across a phone roadmap dot at the default scale. Task rows sit about 22px apart. */
 const MOBILE_HIT_PX = 30;
 
@@ -499,6 +501,8 @@ export class WhatimadoMap extends HTMLElement {
     this._frameCoupled = true;
     /** @type {number} */
     this._zoom = 1;
+    /** @type {number} */
+    this._homeDotPaintedPx = 0;
     /** @type {{ startDist: number, startZoom: number, startPanX: number, startPanY: number, focalX: number, focalY: number }|null} */
     this._pinch = null;
     /** Chat-scroll follow paused while the user pans/pinches the map. */
@@ -3497,19 +3501,48 @@ export class WhatimadoMap extends HTMLElement {
     );
   }
 
+  /** Remember the landing path-dot size so a chosen roadmap can paint the same node. */
+  _rememberHomeDotSize() {
+    if (this.classList.contains("is-chosen-roadmap") || !isOpenHomePhase()) return;
+    const body = this._liveLayer?.querySelector(
+      ".whatimado-map__node--live.is-roadmap .whatimado-map__node-body, .whatimado-map__node--live.is-support:not(.is-start) .whatimado-map__node-body"
+    );
+    const painted = body?.getBoundingClientRect().width || 0;
+    if (painted < 8) return;
+    this._homeDotPaintedPx = painted;
+    try {
+      sessionStorage.setItem(HOME_DOT_STORE, painted.toFixed(2));
+    } catch {
+      /* Private mode can block session storage. */
+    }
+  }
+
+  /** @returns {number} */
+  _homeDotTargetPx() {
+    if (this._homeDotPaintedPx > 8) return this._homeDotPaintedPx;
+    try {
+      const stored = Number(sessionStorage.getItem(HOME_DOT_STORE) || "0");
+      if (stored > 8) return stored;
+    } catch {
+      /* Private mode can block session storage. */
+    }
+    return 0;
+  }
+
   /**
-   * Phone roadmap dots are sized against the layout zoom, not the live zoom, so a pinch grows
-   * and shrinks them with the map the same way the home sample does.
+   * Roadmap dots are sized against the fitted zoom, not a live pinch, so they grow
+   * and shrink with the map the same way the home sample does.
    * @returns {number} scale on every roadmap dot
    */
   _syncRoadmapDotSize() {
     let boost = 1;
     const mobile = window.matchMedia("(max-width: 900px)").matches;
+    this._rememberHomeDotSize();
     const body = this._liveLayer?.querySelector(
       ".whatimado-map__node--live:not(.is-more):not(.is-goal):not(.is-alternate) .whatimado-map__node-body"
     );
     const ctm = body?.closest(".whatimado-map__node")?.getScreenCTM();
-    if (mobile && this.classList.contains("is-roadmap-open") && body && ctm) {
+    if (this.classList.contains("is-chosen-roadmap") && body && ctm) {
       const r = parseFloat(body.getAttribute("r") || "0");
       /* Read the camera's scale off the DOM, not this._zoom: mid-ease the two disagree and every dot would jump. */
       const stage = this._panLayer?.parentNode;
@@ -3519,14 +3552,23 @@ export class WhatimadoMap extends HTMLElement {
         stageCtm && panCtm
           ? Math.hypot(stageCtm.a, stageCtm.b) * (Math.hypot(ctm.a, ctm.b) / (Math.hypot(panCtm.a, panCtm.b) || 1))
           : Math.hypot(ctm.a, ctm.b) / (this._zoom || 1);
-      const restPx = 2 * r * pxPerSvg * mapLayoutZoom();
-      if (restPx > 0.5) boost = Math.max(1, MOBILE_HOME_DOT_PX / restPx);
-      const hit = body.closest(".whatimado-map__node")?.querySelector(".whatimado-map__node-hit");
-      const hitPx = 2 * parseFloat(hit?.getAttribute("r") || "0") * pxPerSvg * mapLayoutZoom();
-      if (hitPx > 0.5) this.style.setProperty("--v2-roadmap-hit-scale", Math.max(1, MOBILE_HIT_PX / hitPx).toFixed(3));
-      const plus = this._liveLayer?.querySelector(".whatimado-map__node--live.is-more .whatimado-map__node-body");
-      const plusPx = 2 * parseFloat(plus?.getAttribute("r") || "0") * pxPerSvg * mapLayoutZoom();
-      if (plusPx > 0.5) this.style.setProperty("--v2-roadmap-plus-scale", (MOBILE_ROADMAP_DOT_PX / plusPx).toFixed(3));
+      if (mobile) {
+        const restPx = 2 * r * pxPerSvg * mapLayoutZoom();
+        if (restPx > 0.5) boost = Math.max(1, MOBILE_HOME_DOT_PX / restPx);
+        const hit = body.closest(".whatimado-map__node")?.querySelector(".whatimado-map__node-hit");
+        const hitPx = 2 * parseFloat(hit?.getAttribute("r") || "0") * pxPerSvg * mapLayoutZoom();
+        if (hitPx > 0.5) this.style.setProperty("--v2-roadmap-hit-scale", Math.max(1, MOBILE_HIT_PX / hitPx).toFixed(3));
+        const plus = this._liveLayer?.querySelector(".whatimado-map__node--live.is-more .whatimado-map__node-body");
+        const plusPx = 2 * parseFloat(plus?.getAttribute("r") || "0") * pxPerSvg * mapLayoutZoom();
+        if (plusPx > 0.5) this.style.setProperty("--v2-roadmap-plus-scale", (MOBILE_ROADMAP_DOT_PX / plusPx).toFixed(3));
+      } else {
+        this.style.removeProperty("--v2-roadmap-hit-scale");
+        this.style.removeProperty("--v2-roadmap-plus-scale");
+        const fitZoom = this._fitZoomFloor > 0 ? this._fitZoomFloor : this._zoom || 1;
+        const fitPx = 2 * r * pxPerSvg * fitZoom * 0.96;
+        const target = this._homeDotTargetPx();
+        if (fitPx > 0.5 && target > 8) boost = Math.max(1, target / fitPx);
+      }
     } else {
       this.style.removeProperty("--v2-roadmap-hit-scale");
       this.style.removeProperty("--v2-roadmap-plus-scale");
@@ -3576,10 +3618,9 @@ export class WhatimadoMap extends HTMLElement {
         edge.y = cy;
         const screen = center.matrixTransform(ctm);
         const edgeScreen = edge.matrixTransform(ctm);
-        /* Phone roadmap dots all paint at one size, alternates included, so they share one radius. */
-        const even = dotBoost > 1 && !host.classList.contains("is-more") && !host.classList.contains("is-goal");
-        const alternateR = even && host.classList.contains("is-alternate") ? 0.72 : 1;
-        const nr = (Math.hypot(edgeScreen.x - screen.x, edgeScreen.y - screen.y) / alternateR) * (even ? dotBoost : 1);
+        /* Boosted roadmap dots paint larger than the layout radius, so titles clear the painted edge. */
+        const boosted = dotBoost > 1 && !host.classList.contains("is-more") && !host.classList.contains("is-goal");
+        const nr = Math.hypot(edgeScreen.x - screen.x, edgeScreen.y - screen.y) * (boosted ? dotBoost : 1);
         return {
           nx: screen.x,
           ny: screen.y,
@@ -4078,6 +4119,10 @@ export class WhatimadoMap extends HTMLElement {
         nodes.some((node) => node.type === "mission" || node.type === "task") ||
         nodes.some((node) => node.type === "path" && node.id === this._selectedId);
       this.classList.toggle("is-roadmap-open", roadmapOpen);
+      this.classList.toggle(
+        "is-chosen-roadmap",
+        nodes.some((node) => node.type === "task")
+      );
       this._syncMobileHeaderMapTools();
     }
 
@@ -4149,7 +4194,7 @@ export class WhatimadoMap extends HTMLElement {
         const title = titleLines[0] || "";
         const isAlternate = spineAlternatePaths && node.type === "path" && !isSelected;
         const isGoal = node.type === "goal";
-        const bodyR = node.type === "more" || isGoal ? r : isAlternate ? r * 0.72 : r;
+        const bodyR = node.type === "more" || isGoal ? r : r;
         const income = isGoal ? annualGoal(node, appStore.location) : null;
         const goalTitle = income ? "Est. income" : "Goal";
         const goalLines = !isGoal ? [] : income

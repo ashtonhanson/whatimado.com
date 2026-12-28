@@ -661,47 +661,61 @@ whatimado-map .whatimado-map__node--live.is-task .whatimado-map__node-body {
   transform: scale(0.7);
 }
 
+/* Chosen-roadmap tasks use the landing mission scale so they read as the same node. */
+whatimado-map.is-chosen-roadmap .whatimado-map__node--live.is-task .whatimado-map__node-body {
+  transform: scale(0.84);
+}
+
 /*
  * Phone roadmap: every dot paints at the open mission's size (the home sample's mission dot).
  * --v2-dot-even undoes each kind's rest scale so they all land on the mission's 0.84.
  */
 @media (max-width: 900px) {
-  whatimado-map.is-roadmap-open .whatimado-map__node--live {
+  whatimado-map.is-chosen-roadmap .whatimado-map__node--live {
     --v2-dot-even: 1.077;
   }
 
-  whatimado-map.is-roadmap-open .whatimado-map__node--live.is-start {
+  whatimado-map.is-chosen-roadmap .whatimado-map__node--live.is-start {
     --v2-dot-even: 0.84;
   }
 
-  whatimado-map.is-roadmap-open .whatimado-map__node--live.is-roadmap {
+  whatimado-map.is-chosen-roadmap .whatimado-map__node--live.is-roadmap {
     --v2-dot-even: 0.875;
   }
 
-  whatimado-map.is-roadmap-open .whatimado-map__node--live.is-roadmap.is-alternate {
-    --v2-dot-even: 1.215;
+  whatimado-map.is-chosen-roadmap .whatimado-map__node--live.is-roadmap.is-alternate {
+    --v2-dot-even: 0.875;
   }
 
-  whatimado-map.is-roadmap-open .whatimado-map__node--live.is-roadmap.is-selected {
-    --v2-dot-even: 0.689;
+  whatimado-map.is-chosen-roadmap .whatimado-map__node--live.is-roadmap.is-selected {
+    --v2-dot-even: 0.84;
   }
 
-  whatimado-map.is-roadmap-open .whatimado-map__node--live.is-mission {
+  whatimado-map.is-chosen-roadmap .whatimado-map__node--live.is-mission {
     --v2-dot-even: 1;
   }
 
-  whatimado-map.is-roadmap-open .whatimado-map__node--live.is-task {
-    --v2-dot-even: 1.2;
+  whatimado-map.is-chosen-roadmap .whatimado-map__node--live.is-task {
+    --v2-dot-even: 1;
   }
 
-  whatimado-map.is-roadmap-open .whatimado-map__node--live:not(.is-more, .is-goal) :is(.whatimado-map__node-body, .whatimado-map__node-aura) {
+  whatimado-map.is-chosen-roadmap .whatimado-map__node--live:not(.is-more, .is-goal) :is(.whatimado-map__node-body, .whatimado-map__node-aura) {
     transform-box: fill-box;
     transform-origin: center;
     scale: calc(var(--v2-roadmap-dot-boost, 1) * var(--v2-dot-even, 1));
   }
 
-  whatimado-map.is-roadmap-open .whatimado-map__edge--live {
+  whatimado-map.is-chosen-roadmap .whatimado-map__edge--live {
     stroke-width: calc(var(--v2-map-edge-width, 1.45) * 2.4);
+  }
+}
+
+/* Desktop roadmap: keep landing kind scales, and paint path dots at the landing size. */
+@media (min-width: 901px) {
+  whatimado-map.is-chosen-roadmap .whatimado-map__node--live:not(.is-goal) :is(.whatimado-map__node-body, .whatimado-map__node-aura) {
+    transform-box: fill-box;
+    transform-origin: center;
+    scale: var(--v2-roadmap-dot-boost, 1);
   }
 }
 
@@ -873,13 +887,13 @@ whatimado-map .whatimado-map__edge.is-alternate-edge.is-revealed {
 }
 
 whatimado-map .whatimado-map__node--live.is-roadmap.is-alternate .whatimado-map__node-body {
-  fill: #8d95a5;
-  stroke: #6d7580;
-  stroke-width: 0.7;
+  fill: var(--v2-teal);
+  stroke: #8a9399;
+  stroke-width: 0.75;
 }
 
 whatimado-map .whatimado-map__node--live.is-alternate text {
-  fill: #b7bec8;
+  fill: var(--v2-teal);
   font-weight: 500;
 }
 
@@ -1113,12 +1127,21 @@ whatimado-map.is-roadmap-open .whatimado-map__node--live.is-trail-node:not(.is-s
   animation-delay: calc(var(--node-float-delay, 0s) * -1.1);
 }
 
-/* Selected node: no fill color — yellow edge + glow matching the highlighted path line. */
-whatimado-map.is-roadmap-open .whatimado-map__node--live.is-selected .whatimado-map__node-body {
-  fill: #060910;
-  stroke: var(--v2-yellow);
-  stroke-width: 2.1;
-  vector-effect: non-scaling-stroke;
+/*
+ * Chosen roadmap uses the landing node language: filled sky dots, thin gray stroke.
+ * You and the current path stay yellow with the same gold smoke glow.
+ */
+whatimado-map.is-chosen-roadmap .whatimado-map__node--live:not(.is-more, .is-goal, .is-complete, .is-start, .is-trail-node) .whatimado-map__node-body {
+  fill: var(--v2-teal);
+  stroke: #8a9399;
+  stroke-width: 0.75;
+}
+
+whatimado-map.is-chosen-roadmap .whatimado-map__node--live.is-selected:not(.is-more, .is-goal, .is-start) .whatimado-map__node-body {
+  fill: var(--v2-yellow);
+  stroke: none;
+  stroke-width: 0;
+  transform: scale(1);
   animation: whatimado-gold-smoke-glow 6.2s ease-in-out infinite;
   animation-delay: calc(var(--node-float-delay, 0s) * -1.1);
 }
@@ -1154,54 +1177,57 @@ whatimado-map.is-roadmap-open .whatimado-map__edge--live.is-trail {
   animation: whatimado-gold-smoke-edge 5.4s ease-in-out infinite;
 }
 
-/* Phone roadmap: every dot and title off the path shares one full teal, alternate roadmaps included. */
+/* Phone roadmap: every dot and title off the path shares the landing sky fill and gray stroke. */
 @media (max-width: 900px) {
-  whatimado-map.is-roadmap-open .whatimado-map__node--live:not(.is-selected, .is-trail-node, .is-complete, .is-more, .is-goal) .whatimado-map__node-body {
+  whatimado-map.is-chosen-roadmap .whatimado-map__node--live:not(.is-selected, .is-trail-node, .is-complete, .is-more, .is-goal) .whatimado-map__node-body {
     fill: var(--v2-teal);
+    stroke: #8a9399;
+    stroke-width: 0.75;
+  }
+
+  whatimado-map.is-chosen-roadmap .whatimado-map__node--live:not(.is-selected, .is-trail-node, .is-complete, .is-more, .is-goal) text.whatimado-map__label {
+    fill: var(--v2-teal);
+  }
+
+  /* Open tasks stay filled landing dots. A ticked task fills yellow. */
+  whatimado-map.is-chosen-roadmap .whatimado-map__node--live.is-task:not(.is-complete) .whatimado-map__node-body,
+  whatimado-map.is-chosen-roadmap .whatimado-map__node--live.is-task.is-support:not(.is-complete):not(.is-start):not(.is-selected):is(:hover, .is-hover, .is-dragging, .is-path-preview) .whatimado-map__node-body {
+    fill: var(--v2-teal);
+    stroke: #8a9399;
+    stroke-width: 0.75;
+  }
+
+  whatimado-map.is-chosen-roadmap .whatimado-map__node--live.is-task.is-trail-node:not(.is-complete) .whatimado-map__node-body,
+  whatimado-map.is-chosen-roadmap .whatimado-map__node--live.is-task.is-trail-node.is-support:not(.is-complete):not(.is-start):not(.is-selected):is(:hover, .is-hover, .is-dragging, .is-path-preview) .whatimado-map__node-body {
+    fill: var(--v2-yellow);
     stroke: none;
   }
 
-  whatimado-map.is-roadmap-open .whatimado-map__node--live:not(.is-selected, .is-trail-node, .is-complete, .is-more, .is-goal) text.whatimado-map__label {
-    fill: var(--v2-teal);
-  }
-
-  /* An open task is a ring with the page color inside, so no line shows through. A ticked task fills yellow. */
-  whatimado-map.is-roadmap-open .whatimado-map__node--live.is-task:not(.is-complete) .whatimado-map__node-body,
-  whatimado-map.is-roadmap-open .whatimado-map__node--live.is-task.is-support:not(.is-complete):not(.is-start):not(.is-selected):is(:hover, .is-hover, .is-dragging, .is-path-preview) .whatimado-map__node-body {
-    fill: var(--v2-bg);
-    stroke: var(--v2-teal);
-    stroke-width: calc(var(--v2-map-node-lg, 17) * 0.3);
-  }
-
-  whatimado-map.is-roadmap-open .whatimado-map__node--live.is-task.is-trail-node:not(.is-complete) .whatimado-map__node-body,
-  whatimado-map.is-roadmap-open .whatimado-map__node--live.is-task.is-trail-node.is-support:not(.is-complete):not(.is-start):not(.is-selected):is(:hover, .is-hover, .is-dragging, .is-path-preview) .whatimado-map__node-body {
-    stroke: var(--v2-yellow);
-  }
-
   /* Thumb-sized targets: the dot's hit circle grows, and each title gets its own padded box. */
-  whatimado-map.is-roadmap-open .whatimado-map__node-hit {
+  whatimado-map.is-chosen-roadmap .whatimado-map__node-hit {
     transform-box: fill-box;
     transform-origin: center;
     scale: var(--v2-roadmap-hit-scale, 1);
   }
 
-  /* The plus is a full-size teal dot with a dark plus inside. */
-  whatimado-map.is-roadmap-open .whatimado-map__node--live.is-more .whatimado-map__node-body,
-  whatimado-map.is-roadmap-open .whatimado-map__node--live.is-more.is-selected .whatimado-map__node-body {
+  /* The plus is a landing-style sky dot with a dark plus inside. */
+  whatimado-map.is-chosen-roadmap .whatimado-map__node--live.is-more .whatimado-map__node-body,
+  whatimado-map.is-chosen-roadmap .whatimado-map__node--live.is-more.is-selected .whatimado-map__node-body {
     fill: var(--v2-teal);
-    stroke: none;
+    stroke: #8a9399;
+    stroke-width: 0.75;
     transform-box: fill-box;
     transform-origin: center;
     scale: var(--v2-roadmap-plus-scale, 1);
   }
 
-  whatimado-map.is-roadmap-open .whatimado-map__node--live.is-more .whatimado-map__plus {
+  whatimado-map.is-chosen-roadmap .whatimado-map__node--live.is-more .whatimado-map__plus {
     transform-box: fill-box;
     transform-origin: center;
     scale: var(--v2-roadmap-plus-scale, 1);
   }
 
-  whatimado-map.is-roadmap-open .whatimado-map__node--live.is-more .whatimado-map__plus line {
+  whatimado-map.is-chosen-roadmap .whatimado-map__node--live.is-more .whatimado-map__plus line {
     stroke: var(--v2-bg);
   }
 }
