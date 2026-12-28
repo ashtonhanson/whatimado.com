@@ -1,1 +1,1 @@
-export { WhatimadoMap } from "./whatimado-map/index.js?v=20261227-nodes4";
+export { WhatimadoMap } from "./whatimado-map/index.js?v=20261227-center3";

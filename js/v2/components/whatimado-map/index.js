@@ -91,8 +91,8 @@ const KICKER_GAP_PX = 3;
 const MOBILE_HOME_DOT_PX = 15.6;
 /** Every phone roadmap dot paints at the open mission's size: the home dot at the mission's 0.84 rest scale. */
 const MOBILE_ROADMAP_DOT_PX = MOBILE_HOME_DOT_PX * 0.84;
-/** Last landing path-dot size, so a chosen roadmap can paint the same node. */
-const HOME_DOT_STORE = "whatimado_home_dot_px";
+/** Desktop chosen-roadmap dots paint near the mobile home-sample size. */
+const DESKTOP_ROADMAP_DOT_PX = 26;
 /** Thumb target across a phone roadmap dot at the default scale. Task rows sit about 22px apart. */
 const MOBILE_HIT_PX = 30;
 
@@ -501,8 +501,6 @@ export class WhatimadoMap extends HTMLElement {
     this._frameCoupled = true;
     /** @type {number} */
     this._zoom = 1;
-    /** @type {number} */
-    this._homeDotPaintedPx = 0;
     /** @type {{ startDist: number, startZoom: number, startPanX: number, startPanY: number, focalX: number, focalY: number }|null} */
     this._pinch = null;
     /** Chat-scroll follow paused while the user pans/pinches the map. */
@@ -1058,9 +1056,8 @@ export class WhatimadoMap extends HTMLElement {
     /* Chat focus reclaims the camera after a manual pan/zoom. */
     this._userPanned = false;
 
-    // The automatic scroll to the first task must not undo the phone overview.
-    const missionId = this._missionFocusId(id);
-    if (MOBILE_MQ.matches && this._fitMobileDestination(missionId)) {
+    // Chat follow must not undo the selected-path overview above the prompt.
+    if (this._liveNodes.some((node) => node.type === "task") && this._fitWorkPicture()) {
       this._chatFollowId = this._chatFollowTargetId = id;
       return;
     }
@@ -1657,20 +1654,18 @@ export class WhatimadoMap extends HTMLElement {
     const hasRoadmapColumns = this._liveNodes.some((node) => node.type === "task");
     const workId = this._workFocusId();
     const mobile = window.matchMedia("(max-width: 900px)").matches;
+    const snap = frame._dock?.activeSnap;
+    const desktopBottom = !mobile && (snap === "mobile-focus" || snap === "bottom");
     const from = { zoom: this._zoom, panX: this._panX, panY: this._panY };
     this._userPanned = false;
-    const snap = frame._dock?.activeSnap;
-    const atBottom = snap === "mobile-focus" || snap === "bottom";
-    const desktopBottom = !mobile && atBottom;
     if (hasRoadmapColumns) {
-      /* Default framing: selected path + missions up to current + that mission's tasks. */
+      /* Default framing: center the selected roadmap in the band above the prompt. */
       this._fitBand({
         centerNodeId: this._missionFocusId(workId) || workId,
         from,
         animate,
         neighborhood: true,
-        /* Desktop bottom lifts a little; desktop 3/4 sits a touch lower. */
-        liftY: desktopBottom ? 0.03 : !mobile && !atBottom ? -0.05 : 0
+        liftY: 0
       });
       if (!animate && this._layoutGlide) this._easeCameraFrom(from, this._layoutGlide.durationMs);
       return true;
@@ -1780,10 +1775,6 @@ export class WhatimadoMap extends HTMLElement {
     if (!hasRoadmapColumns) return false;
     this._userPanned = false;
     this.syncDesktopViewBox();
-    const frame = document.getElementById("dynamic-frame");
-    const mobile = window.matchMedia("(max-width: 900px)").matches;
-    const snap = frame?._dock?.activeSnap;
-    const desktopBottom = !mobile && (snap === "mobile-focus" || snap === "bottom");
     const from = { zoom: this._zoom, panX: this._panX, panY: this._panY };
     const workId = this._workFocusId();
     this._fitBand({
@@ -1791,7 +1782,7 @@ export class WhatimadoMap extends HTMLElement {
       from,
       centerNodeId: this._missionFocusId(workId) || workId,
       neighborhood: true,
-      liftY: desktopBottom ? 0.03 : !mobile ? -0.05 : 0
+      liftY: 0
     });
     return true;
   }
@@ -1804,7 +1795,7 @@ export class WhatimadoMap extends HTMLElement {
    */
   _fitBand({ centerNodeId = null, animate = false, from = null, neighborhood = false, liftY = 0 } = {}) {
     const start = from || { zoom: this._zoom, panX: this._panX, panY: this._panY };
-    if (neighborhood && this._fitWorkPicture(centerNodeId)) {
+    if (neighborhood && this._fitWorkPicture()) {
       if (animate) this._easeCameraFrom(start, CAMERA_EASE_MS);
       return;
     }
@@ -1862,67 +1853,69 @@ export class WhatimadoMap extends HTMLElement {
   }
 
   /**
-   * The chosen path, its missions up to the current one, and the current mission's tasks.
-   * @param {string|null} missionId
+   * You, the selected path, its missions and tasks, plus the goal.
+   * Alternate paths stay out so the selected roadmap can sit in the prompt band.
    * @returns {Set<string>|null}
    */
-  _workPictureIds(missionId) {
+  _workPictureIds() {
     const pathId = appStore.journey.roadmapPathId || this._selectedId || graphStore.selectedId;
-    const missions = this._liveNodes.filter((node) => node.type === "mission");
-    if (!missions.length) return null;
-    const chainIndex = (node) =>
-      Number.isInteger(node.chainIndex) ? node.chainIndex : Number(String(node.id).replace("milestone-", "")) || 0;
-    const current = missions.find((node) => node.id === missionId) || missions.reduce((a, b) => (chainIndex(b) < chainIndex(a) ? b : a));
-    const ids = new Set([current.id]);
-    if (pathId && this._liveNodes.some((node) => node.id === pathId)) ids.add(pathId);
-    missions.forEach((node) => {
-      if (chainIndex(node) <= chainIndex(current)) ids.add(node.id);
-    });
+    const ids = new Set();
     this._liveNodes.forEach((node) => {
-      if (node.type === "task" && node.parentId === current.id) ids.add(node.id);
+      if (node.type === "start" || node.type === "mission" || node.type === "task" || node.type === "more" || node.type === "goal") {
+        ids.add(node.id);
+      }
+      if (node.type === "path" && (!pathId || node.id === pathId)) ids.add(node.id);
     });
-    return ids;
+    return ids.size ? ids : null;
   }
 
   /**
-   * Default roadmap camera (3/4 snap, crosshair, first load): scale down until the
-   * chosen path, missions up to the current one, and its tasks fit with their titles.
-   * Titles hold a fixed screen size, so each pass measures how far they spill and refits.
-   * @param {string|null} missionId
+   * Default roadmap camera (load, 3/4, bottom snap, crosshair): fit most of the
+   * selected path and center it in the space above the prompt.
    * @returns {boolean}
    */
-  _fitWorkPicture(missionId) {
-    if (MOBILE_MQ.matches && this._fitMobileDestination(missionId)) return true;
-    const ids = this._workPictureIds(missionId);
+  _fitWorkPicture() {
+    const ids = this._workPictureIds();
     if (!ids) return false;
-    const pad = 8;
-    const reserve = { above: pad, below: pad, left: pad, right: pad };
-    const bandTop = this._workPictureTop();
-    /* Floor keeps the path+mission+tasks readable; title spill can otherwise chase zoom to nothing. */
-    const floor = Math.max(0.28, mapLayoutZoom() * 0.65);
-    for (let pass = 0; pass < 4; pass++) {
-      const fit = computeTimelineFrameFit(this, {
-        includeNode: (node) => ids.has(node.id),
-        minZoom: floor,
-        maxZoom: mapLayoutZoom(),
-        reserve,
-        bandTop
-      });
-      if (!fit.fitBox) return false;
-      this._zoom = fit.zoom;
-      this._animatePanTo(fit.panX, fit.panY, false);
+    const stage = this.querySelector(".whatimado-map__stage")?.getBoundingClientRect();
+    const band = this._openBand();
+    if (!stage || !band) return false;
+    const top = band.top;
+    const bottom = band.bottom;
+    if (bottom - top < 60) return false;
+    const pad = 10;
+    const midX = chatFollowCenterX(stage);
+    const mobile = window.matchMedia("(max-width: 900px)").matches;
+    /* Shrink far enough to show most of the selected path; keep a floor so dots do not vanish. */
+    const floor = mobile ? Math.max(ZOOM_OVERVIEW_MIN, 0.1) : Math.max(0.2, mapLayoutZoom() * 0.48);
+
+    this._stopCameraEase();
+    this._stopPanGlide();
+    this._zoom = mapLayoutZoom();
+    for (let pass = 0; pass < 5; pass++) {
+      this._applyPanTransform();
+      this._layoutCallouts();
       const box = this._workPictureScreenBox(ids);
-      if (!box) break;
-      const spill = {
-        above: fit.fitBox.top + pad - box.top,
-        below: box.bottom - (fit.fitBox.bottom - pad),
-        left: fit.fitBox.left + pad - box.left,
-        right: box.right - (fit.fitBox.right - pad)
-      };
-      if (Object.values(spill).every((px) => px <= 1)) break;
-      for (const side of Object.keys(spill)) {
-        if (spill[side] > 1) reserve[side] += Math.min(spill[side], 28);
+      if (!box) return false;
+      const overflowX = box.right - box.left - (stage.width - pad * 2);
+      const overflowY = box.bottom - box.top - (bottom - top - pad * 2);
+      this._nudgePanByScreen(
+        midX - (box.left + box.right) / 2,
+        (top + bottom) / 2 - (box.top + box.bottom) / 2
+      );
+      if (Math.max(overflowX, overflowY) < 2 || this._zoom <= floor + 0.001 || pass === 4) {
+        this._fitZoomFloor = this._zoom;
+        return true;
       }
+      const unit = this._liveLayer?.getScreenCTM();
+      if (!unit) return false;
+      const nodes = this._liveNodes.filter((node) => ids.has(node.id));
+      const xs = nodes.map((node) => node.x);
+      const ys = nodes.map((node) => node.y);
+      const spanX = Math.max(0.04, Math.max(...xs) - Math.min(...xs)) * VIEW_W * Math.abs(unit.a);
+      const spanY = Math.max(0.04, Math.max(...ys) - Math.min(...ys)) * VIEW_H * Math.abs(unit.d);
+      const shrink = Math.max(overflowX / Math.max(1, spanX), overflowY / Math.max(1, spanY), 0);
+      this._zoom = Math.max(floor, this._zoom * Math.max(0.55, 1 - shrink));
     }
     this._fitZoomFloor = this._zoom;
     return true;
@@ -2106,17 +2099,13 @@ export class WhatimadoMap extends HTMLElement {
     this._youBtn?.setAttribute("aria-pressed", "true");
     this.syncDesktopViewBox();
     if (!this.syncSnapCamera({ force: true, animate })) {
-      const frame = document.getElementById("dynamic-frame");
-      const mobile = window.matchMedia("(max-width: 900px)").matches;
-      const snap = frame?._dock?.activeSnap;
-      const desktopBottom = !mobile && (snap === "mobile-focus" || snap === "bottom");
       const from = { zoom: this._zoom, panX: this._panX, panY: this._panY };
       this._fitBand({
         centerNodeId: this._missionFocusId(preferred) || preferred,
         from,
         animate,
         neighborhood: true,
-        liftY: desktopBottom ? 0.03 : !mobile ? -0.05 : 0
+        liftY: 0
       });
     }
   }
@@ -3501,43 +3490,14 @@ export class WhatimadoMap extends HTMLElement {
     );
   }
 
-  /** Remember the landing path-dot size so a chosen roadmap can paint the same node. */
-  _rememberHomeDotSize() {
-    if (this.classList.contains("is-chosen-roadmap") || !isOpenHomePhase()) return;
-    const body = this._liveLayer?.querySelector(
-      ".whatimado-map__node--live.is-roadmap .whatimado-map__node-body, .whatimado-map__node--live.is-support:not(.is-start) .whatimado-map__node-body"
-    );
-    const painted = body?.getBoundingClientRect().width || 0;
-    if (painted < 8) return;
-    this._homeDotPaintedPx = painted;
-    try {
-      sessionStorage.setItem(HOME_DOT_STORE, painted.toFixed(2));
-    } catch {
-      /* Private mode can block session storage. */
-    }
-  }
-
-  /** @returns {number} */
-  _homeDotTargetPx() {
-    if (this._homeDotPaintedPx > 8) return this._homeDotPaintedPx;
-    try {
-      const stored = Number(sessionStorage.getItem(HOME_DOT_STORE) || "0");
-      if (stored > 8) return stored;
-    } catch {
-      /* Private mode can block session storage. */
-    }
-    return 0;
-  }
-
   /**
-   * Roadmap dots are sized against the fitted zoom, not a live pinch, so they grow
+   * Roadmap dots are sized against the layout zoom, not a live pinch, so they grow
    * and shrink with the map the same way the home sample does.
    * @returns {number} scale on every roadmap dot
    */
   _syncRoadmapDotSize() {
     let boost = 1;
     const mobile = window.matchMedia("(max-width: 900px)").matches;
-    this._rememberHomeDotSize();
     const body = this._liveLayer?.querySelector(
       ".whatimado-map__node--live:not(.is-more):not(.is-goal):not(.is-alternate) .whatimado-map__node-body"
     );
@@ -3552,9 +3512,10 @@ export class WhatimadoMap extends HTMLElement {
         stageCtm && panCtm
           ? Math.hypot(stageCtm.a, stageCtm.b) * (Math.hypot(ctm.a, ctm.b) / (Math.hypot(panCtm.a, panCtm.b) || 1))
           : Math.hypot(ctm.a, ctm.b) / (this._zoom || 1);
+      const restPx = 2 * r * pxPerSvg * mapLayoutZoom();
+      const target = mobile ? MOBILE_HOME_DOT_PX : DESKTOP_ROADMAP_DOT_PX;
+      if (restPx > 0.5) boost = Math.max(1, target / restPx);
       if (mobile) {
-        const restPx = 2 * r * pxPerSvg * mapLayoutZoom();
-        if (restPx > 0.5) boost = Math.max(1, MOBILE_HOME_DOT_PX / restPx);
         const hit = body.closest(".whatimado-map__node")?.querySelector(".whatimado-map__node-hit");
         const hitPx = 2 * parseFloat(hit?.getAttribute("r") || "0") * pxPerSvg * mapLayoutZoom();
         if (hitPx > 0.5) this.style.setProperty("--v2-roadmap-hit-scale", Math.max(1, MOBILE_HIT_PX / hitPx).toFixed(3));
@@ -3564,10 +3525,6 @@ export class WhatimadoMap extends HTMLElement {
       } else {
         this.style.removeProperty("--v2-roadmap-hit-scale");
         this.style.removeProperty("--v2-roadmap-plus-scale");
-        const fitZoom = this._fitZoomFloor > 0 ? this._fitZoomFloor : this._zoom || 1;
-        const fitPx = 2 * r * pxPerSvg * fitZoom * 0.96;
-        const target = this._homeDotTargetPx();
-        if (fitPx > 0.5 && target > 8) boost = Math.max(1, target / fitPx);
       }
     } else {
       this.style.removeProperty("--v2-roadmap-hit-scale");

@@ -355,6 +355,25 @@
     pointer-events: none;
   }
 
+  /* Fade the map under the header so the logo, map buttons, and hamburger stay readable. */
+  body.v2-app::before {
+    content: "";
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: calc(var(--v2-mobile-header-h) + 2.6rem);
+    z-index: 65;
+    pointer-events: none;
+    background: linear-gradient(
+      to bottom,
+      var(--v2-bg) 0%,
+      color-mix(in srgb, var(--v2-bg) 88%, transparent) 38%,
+      color-mix(in srgb, var(--v2-bg) 42%, transparent) 68%,
+      transparent 100%
+    );
+  }
+
   /* ── Fixed top bar: logo left, hamburger right ── */
   .v2-rail--left,
   .v2-rail--left.v2-neon-sweep-active {
