@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { keepRoadmapTitlesNearNodes, placeTitlesAbove, placeTitlesRoadmapStyle, separateHomeTitles, separateRoadmapTitles, trailNodeIds } from "./callouts.js";
+import { keepRoadmapTitlesNearNodes, pinTaskTitlesRight, placeTitlesAbove, placeTitlesRoadmapStyle, separateHomeTitles, separateRoadmapTitles, trailNodeIds } from "./callouts.js";
 
 test("landing titles never overlap, even through the idle float", () => {
   const dot = (nx, ny) => ({ nx, ny, nr: 6 });
@@ -130,6 +130,16 @@ test("mission titles sit above their nodes and task titles sit to the right", ()
   assert.equal(task.side, "right");
   assert.ok(task.left >= task.nx + task.nr);
   assert.ok(Math.abs(task.top + task.h / 2 - task.ny) < 1);
+});
+
+test("mission task titles stay to the right of their nodes", () => {
+  const items = [
+    { role: "task", nx: 120, ny: 80, nr: 6, w: 64, h: 14, side: "above", left: 88, top: 50 }
+  ];
+  pinTaskTitlesRight(items, 8);
+  assert.equal(items[0].side, "right");
+  assert.equal(items[0].left, 120 + 6 + 8);
+  assert.ok(Math.abs(items[0].top + items[0].h / 2 - 80) < 0.01);
 });
 
 test("roadmap titles that sit too close are given the same pad", () => {

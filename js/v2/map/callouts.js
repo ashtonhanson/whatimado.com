@@ -557,6 +557,25 @@ export function placeTitleBesideNode(items, bounds = null, { spineAbove = false 
  * @param {Array<{ left: number, top: number, w: number, h: number, nx: number, ny: number, nr?: number, side?: string, hidden?: boolean }>} items
  * @param {number} [gap]
  */
+/**
+ * Mission task titles always sit to the right of their own dots.
+ * @param {Array<{ role?: string, side?: string, left: number, top: number, w: number, h: number, nx: number, ny: number, nr?: number, hidden?: boolean }>} items
+ * @param {number} [gap]
+ */
+export function pinTaskTitlesRight(items, gap = 8) {
+  for (const item of items) {
+    if (item.hidden || item.role !== "task") continue;
+    item.side = "right";
+    item.left = item.nx + (item.nr || 6) + gap;
+    item.top = item.ny - item.h / 2;
+  }
+}
+
+/**
+ * Put a title back beside its own dot if placement walked it across the map.
+ * @param {Array<{ left: number, top: number, w: number, h: number, nx: number, ny: number, nr?: number, side?: string, hidden?: boolean }>} items
+ * @param {number} [gap]
+ */
 export function keepRoadmapTitlesNearNodes(items, gap = 8) {
   for (const item of items) {
     if (item.hidden) continue;

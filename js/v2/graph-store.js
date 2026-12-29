@@ -367,7 +367,7 @@ const MISSION_STEP = 34;
 const TASK_STACK_STEP = 30;
 const MAP_LABEL_FONT = "500 26px sans-serif";
 /** Screen length of every line that leaves You, so each title stays with its own dot after the map is fitted. */
-const SPOKE_SCREEN_PX = { mobile: 132, desktop: 178 };
+const SPOKE_SCREEN_PX = { mobile: 108, desktop: 156 };
 
 /** @returns {boolean} */
 function isMobileMapLayout() {
@@ -382,6 +382,24 @@ function mapStageWidthPx() {
 /** @returns {number} */
 function mapPxPerUnit() {
   return mapStageWidthPx() / MAP_W;
+}
+
+/**
+ * Painted SVG scale of the live map stage. Desktop chat is wider than the
+ * 960px layout cap, so spacing that used the cap drew the nodes too far apart.
+ * @returns {number}
+ */
+function layoutPxPerUnit() {
+  if (typeof document === "undefined") return mapPxPerUnit();
+  const stage = document.querySelector(".whatimado-map__stage");
+  const width = stage?.getBoundingClientRect?.().width;
+  if (width > 40) return width / MAP_W;
+  return mapPxPerUnit();
+}
+
+/** Screen pixels per SVG unit at the default roadmap camera. */
+function layoutScreenScale() {
+  return Math.max(0.2, layoutPxPerUnit() * mapLayoutZoom());
 }
 
 /** Spokes added beside Settings, including Analytics. */
@@ -435,15 +453,29 @@ function stepForTitles(titles, { singleLine = false } = {}) {
 }
 
 /**
- * SVG length that paints as `px` once the fitted map sits near half scale.
+ * Vertical step for a linked roadmap or mission column.
+ * Titles sit beside those dots, so the gap only needs the painted node and one title line.
+ * @returns {number}
+ */
+function linkedColumnStep() {
+  const mobile = isMobileMapLayout();
+  const scale = layoutScreenScale();
+  const nodePx = nodeRadiusSvg() * 2 * scale;
+  const titlePx = mobile ? 20 : 22;
+  const gapPx = Math.max(nodePx, titlePx) + (mobile ? 12 : 14);
+  return Math.max(mobile ? 16 : 22, gapPx / scale);
+}
+
+/**
+ * SVG length that paints as `px` at the default roadmap camera.
  * @returns {number}
  */
 function youSpokeRadius() {
   const mobile = isMobileMapLayout();
   const px = mobile ? SPOKE_SCREEN_PX.mobile : SPOKE_SCREEN_PX.desktop;
-  const unit = mapPxPerUnit();
+  const unit = layoutScreenScale();
   if (!(unit > 0)) return px;
-  const radius = px / (unit * 0.5);
+  const radius = px / unit;
   if (!mobile) return radius;
   /* Analytics is the leftmost linked spoke (~215°). Past this length its dot leaves the map and the title detaches. */
   const leftCos = Math.cos((215 * Math.PI) / 180);
@@ -452,14 +484,14 @@ function youSpokeRadius() {
 }
 
 /** Phone option spokes reach a little past the cap so the Settings title clears its neighbours. */
-const MOBILE_OPTION_SPOKE_PUSH = 1.28;
+const MOBILE_OPTION_SPOKE_PUSH = 1.06;
 
 /** Settings, Analytics, Notes, and My Paths sit further from You than the chosen path. */
 function optionSpokeRadius() {
   const base = youSpokeRadius();
-  if (!isMobileMapLayout()) return base * 1.12;
-  const unit = mapPxPerUnit();
-  const wanted = unit > 0 ? 140 / (unit * 0.5) : base * 1.85;
+  if (!isMobileMapLayout()) return base * 1.08;
+  const unit = layoutScreenScale();
+  const wanted = unit > 0 ? 108 / unit : base * 1.45;
   const leftCos = Math.cos((215 * Math.PI) / 180);
   const maxRadius = (YOU_LINKED.x + 48) / -leftCos;
   return Math.min(Math.max(base, wanted), maxRadius) * MOBILE_OPTION_SPOKE_PUSH;
@@ -579,15 +611,34 @@ function measureTitlePx(text, maxLine = 18) {
  * @param {GraphNode[]} milestones
  * @param {GraphNode[]} nodes
  */
+function paintedMapTitle(text, type = "") {
+  const mobile = isMobileMapLayout();
+  if (type === "task" || (mobile && type === "path")) {
+    const short = mapNodeLabel(text || "", { compact: mobile });
+    /* Phone roadmap titles paint as one word so they clear the mission tasks beside them. */
+    return mobile && type === "path" && short.length > 10 ? short.split(/\s+/)[0] || short : short;
+  }
+  return mapNodeLabel(text || "", { compact: mobile });
+}
+
+/** Width of the title the map actually paints, at the default 20px label size. */
+function measurePaintedTitlePx(text) {
+  const label = String(text || "").toUpperCase();
+  if (!label) return 0;
+  if (typeof document === "undefined") return label.length * 11;
+  const canvas = document.createElement("canvas");
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return label.length * 11;
+  ctx.font = "600 20px Montserrat, sans-serif";
+  return ctx.measureText(label).width + label.length * 0.8;
+}
+
 function linkedMilestoneStep(milestones, nodes, extraTitles = []) {
   let maxTitlePx = 0;
-  for (const title of extraTitles) maxTitlePx = Math.max(maxTitlePx, measureTitlePx(title));
+  for (const title of extraTitles) maxTitlePx = Math.max(maxTitlePx, measurePaintedTitlePx(title));
   for (const milestone of milestones) {
     for (const task of tasksForMilestone(nodes, milestone.id)) {
-      maxTitlePx = Math.max(
-        maxTitlePx,
-        measureTitlePx(mapNodeLabel(task.title || task.label || "", { compact: isMobileMapLayout() }))
-      );
+      maxTitlePx = Math.max(maxTitlePx, measurePaintedTitlePx(paintedMapTitle(task.title || task.label || "", "task")));
     }
   }
   /* Mission titles sit centered above their dots, so neighbors share the gap half and half. */
@@ -595,15 +646,15 @@ function linkedMilestoneStep(milestones, nodes, extraTitles = []) {
   for (const milestone of milestones) {
     maxMissionPx = Math.max(
       maxMissionPx,
-      measureTitlePx(milestone.title || milestone.label || "", isMobileMapLayout() ? 14 : 18)
+      measurePaintedTitlePx(paintedMapTitle(milestone.title || milestone.label || "", "mission"))
     );
   }
-  const unit = mapPxPerUnit();
+  const unit = layoutPxPerUnit();
   const zoom = mapLayoutZoom();
   const radiusPx = nodeRadiusSvg() * unit * zoom;
-  /* Desktop 3/4 can sit below layout zoom, so leave extra title air between columns. */
-  const titleAir = isMobileMapLayout() ? 16 : 36;
-  const gapPx = Math.max(radiusPx + 8 + maxTitlePx + titleAir + radiusPx, maxMissionPx + (isMobileMapLayout() ? 16 : 28));
+  /* Leave just enough air for a right-side task title to clear the next column. */
+  const titleAir = isMobileMapLayout() ? 10 : 16;
+  const gapPx = Math.max(radiusPx + 8 + maxTitlePx + titleAir + radiusPx, maxMissionPx + (isMobileMapLayout() ? 12 : 20));
   return Math.max(MISSION_STEP, gapPx / (unit * zoom));
 }
 
@@ -625,8 +676,8 @@ export function mapLayoutZoom() {
  * @param {GraphNode[]} milestones
  */
 function linkedFirstMilestoneStep(pathSiblings, milestoneStep, nodes, milestones, chosenTitle = "") {
-  const titles = pathSiblings.map((node) => node.title || node.label || "");
-  if (chosenTitle) titles.push(chosenTitle);
+  const titles = pathSiblings.map((node) => paintedMapTitle(node.title || node.label || "", "path"));
+  if (chosenTitle) titles.push(paintedMapTitle(chosenTitle, "path"));
   return Math.max(milestoneStep, linkedMilestoneStep(milestones, nodes, titles));
 }
 
@@ -659,28 +710,23 @@ export function placeLinkedBranch(nodes, rotation, chosenId) {
     milestones,
     chosenNode?.title || chosenNode?.label || ""
   );
-  /* One equal column step: You→roadmap, roadmap→mission, and mission→mission. */
-  const columnStepX = Math.max(milestoneStep, firstStep);
   const mobile = isMobileMapLayout();
-  /* You → first roadmap matches the gap between missions. On a phone that
-     roadmap sits a quarter of that gap closer to You. */
-  const columnGap = milestones.length ? columnStepX : spoke;
-  const chosenReach = mobile ? columnGap * 0.75 : columnGap;
+  /* You → selected path stays near the You spokes. Unused-path titles only widen the first mission gap. */
+  const chosenReach = (milestones.length ? Math.max(spoke, mobile ? 36 : 52) : spoke) * (mobile ? 0.92 : 1);
   const chosenDist = chosenReach * spread;
+  const firstMissionStep = Math.max(milestoneStep, firstStep);
   /** @param {number} index */
-  const milestoneDist = (index) => chosenDist + columnStepX * (index + 1) * spread;
+  const milestoneDist = (index) =>
+    chosenDist + (firstMissionStep + milestoneStep * index) * spread;
   const lastDist = milestones.length ? milestoneDist(milestones.length - 1) : chosenDist;
   const plusScreen = mobile ? 12 : 18;
-  const plusGap = milestones.length ? milestoneStep : plusScreen / (mapPxPerUnit() * 0.5);
+  const plusGap = milestones.length ? milestoneStep : plusScreen / layoutScreenScale();
   const plusDist = lastDist + plusGap * spread;
   /* Sit just past the plus so the star stays in the current camera. */
   const goalDist = plusDist + plusGap * 0.32 * spread;
   const originY = YOU_LINKED.y;
-  const columnStep = stepForTitles([], { singleLine: true });
-  const siblingStep = stepForTitles([
-    chosenNode?.title || chosenNode?.label || "",
-    ...pathSiblings.map((node) => node.title || node.label || "")
-  ]);
+  const columnStep = linkedColumnStep();
+  const siblingStep = linkedColumnStep();
   const chosenX = originX + Math.cos(rotation) * chosenDist;
   const chosenY = originY + Math.sin(rotation) * chosenDist;
 
@@ -758,7 +804,7 @@ export function placeUnlinkedBranch(nodes, chosenId) {
       !unlinkedOffsets[node.id]
   );
   const milestoneStep = Math.max(UNLINKED_MISSION_STEP, linkedMilestoneStep(milestones, nodes, column.map((node) => node.title || node.label || "")) * 0.85);
-  const columnGap = stepForTitles(column.map((node) => node.title || node.label || ""));
+  const columnGap = stepForTitles(column.map((node) => paintedMapTitle(node.title || node.label || "", "path")), { singleLine: true });
   const taskGap = stepForTitles([], { singleLine: true });
   const columnTop = chosenSlot.dy + UNLINKED_COLUMN_PLUS_CLEAR;
 

@@ -40,12 +40,13 @@ import {
   keepRoadmapTitlesNearNodes,
   missionNumberLabel,
   pinSpokeTitles,
+  pinTaskTitlesRight,
   placeTitlesRoadmapStyle,
   separateHomeTitles,
   separateRoadmapTitles,
   trailNodeIds,
   wrapMapLabel
-} from "../../map/callouts.js?v=20261229-titles4";
+} from "../../map/callouts.js?v=20261229-focus6";
 import { segmentVerticalSpines } from "../../map/spines.js";
 import {
   clientToSvg,
@@ -564,16 +565,18 @@ export class WhatimadoMap extends HTMLElement {
       ) {
         return;
       }
+      if (this._liveNodes.some((node) => node.type === "task")) {
+        relayoutLinkedSpread();
+        this.syncLiveFromStore();
+        // The dock resizes the pinned stage later in the same resize event.
+        cancelAnimationFrame(this._roadmapResizeFrame);
+        this._roadmapResizeFrame = requestAnimationFrame(() => {
+          if (!this._userPanned && !this._pinch) this.syncRoadmapBranchFit();
+        });
+        return;
+      }
       if (window.matchMedia("(max-width: 900px)").matches) {
         relayoutLinkedSpread();
-        // The dock resizes the pinned stage later in the same resize event.
-        if (this._liveNodes.some((node) => node.type === "task")) {
-          cancelAnimationFrame(this._roadmapResizeFrame);
-          this._roadmapResizeFrame = requestAnimationFrame(() => {
-            if (!this._userPanned && !this._pinch) this.syncRoadmapBranchFit();
-          });
-          return;
-        }
       }
       if (window.matchMedia("(max-width: 900px)").matches && !isOpenHomePhase()) {
         this.syncDesktopViewBox();
@@ -1863,24 +1866,16 @@ export class WhatimadoMap extends HTMLElement {
   }
 
   /**
-   * You, every roadmap path, missions, tasks, and the goal.
-   * Unused path titles sit beside their nodes, so the fit keeps that column above the prompt.
+   * You, the selected path, and its missions/tasks.
+   * Unused paths and option spokes stay out so the camera can sit closer on the work in chat.
    * @returns {Set<string>|null}
    */
   _workPictureIds() {
+    const pathId = appStore.journey.roadmapPathId || this._selectedId || graphStore.selectedId;
     const ids = new Set();
     this._liveNodes.forEach((node) => {
-      if (
-        node.type === "start" ||
-        node.type === "path" ||
-        node.type === "mission" ||
-        node.type === "task" ||
-        node.type === "more" ||
-        node.type === "goal" ||
-        node.type === "action"
-      ) {
-        ids.add(node.id);
-      }
+      if (node.type === "start" || node.type === "mission" || node.type === "task") ids.add(node.id);
+      if (node.type === "path" && (!pathId || node.id === pathId)) ids.add(node.id);
     });
     return ids.size ? ids : null;
   }
@@ -1902,7 +1897,19 @@ export class WhatimadoMap extends HTMLElement {
   _fitWorkPicture() {
     const ids = this._workPictureIds();
     if (!ids) return false;
-    return this._fitIdsInOpenBand(ids, { allowShrink: true });
+    const fitted = this._fitIdsInOpenBand(ids, { allowShrink: true });
+    if (!fitted) return false;
+    const before = { panX: this._panX, panY: this._panY };
+    this._keepYouClusterOnStage();
+    const box = this._workPictureScreenBox(ids);
+    const band = this._openBand();
+    if (box && band && (box.top < band.top - 2 || box.bottom > band.bottom + 2)) {
+      this._panX = before.panX;
+      this._panY = before.panY;
+      this._applyPanTransform();
+      this._layoutCallouts();
+    }
+    return true;
   }
 
   /**
@@ -1919,15 +1926,12 @@ export class WhatimadoMap extends HTMLElement {
     const top = band.top;
     const bottom = band.bottom;
     if (bottom - top < 60) return false;
-    const pad = 10;
+    const pad = 4;
     const midX = chatFollowCenterX(stage);
     const mobile = window.matchMedia("(max-width: 900px)").matches;
-    /* Shrink far enough to show most of the selected path; keep a floor so dots do not vanish. */
-    const floor = !allowShrink
-      ? mapLayoutZoom()
-      : mobile
-        ? Math.max(ZOOM_OVERVIEW_MIN, 0.1)
-        : Math.max(0.12, mapLayoutZoom() * 0.28);
+    /* Stay at the default roadmap zoom. Shrink only when that work still misses the band. */
+    const preferFloor = mapLayoutZoom();
+    const floor = !allowShrink ? preferFloor : mobile ? Math.max(ZOOM_OVERVIEW_MIN, 0.18) : 0.22;
 
     this._stopCameraEase();
     this._stopPanGlide();
@@ -1949,7 +1953,8 @@ export class WhatimadoMap extends HTMLElement {
         placed.bottom > bottom - 2 ||
         placed.left < stage.left + pad ||
         placed.right > stage.right - pad;
-      if ((!outside && Math.max(overflowX, overflowY) < 2) || this._zoom <= floor + 0.001 || pass === 7) {
+      const fitted = !outside && Math.max(overflowX, overflowY) < 2;
+      if (fitted || this._zoom <= floor + 0.001 || pass === 7) {
         this._fitZoomFloor = this._zoom;
         this._layoutCallouts();
         return true;
@@ -1963,7 +1968,8 @@ export class WhatimadoMap extends HTMLElement {
       const spanY = Math.max(0.04, Math.max(...ys) - Math.min(...ys)) * VIEW_H * Math.abs(unit.d);
       const shrink = Math.max(overflowX / Math.max(1, spanX), overflowY / Math.max(1, spanY), 0);
       /* Ease down in small steps so the map stays as large as the band allows. */
-      this._zoom = Math.max(floor, this._zoom * Math.max(0.84, 1 - shrink * 0.7));
+      const nextZoom = this._zoom * Math.max(0.92, 1 - shrink * 0.55);
+      this._zoom = Math.max(outside ? floor : preferFloor, nextZoom);
     }
     this._fitZoomFloor = this._zoom;
     return true;
@@ -3809,6 +3815,7 @@ export class WhatimadoMap extends HTMLElement {
           .filter((box) => box.width > 1 && box.height > 1)
           .map((box) => ({ left: box.left, top: box.top, w: box.width, h: box.height }));
         separateRoadmapTitles(items, TITLE_GAP_PX, goalBoxes);
+        pinTaskTitlesRight(items, TITLE_GAP_PX);
         const titlesOverlap = crowdedPairs(items).length > 0;
         const titlesHitNodes = items.some((item) => {
           if (!shown(item)) return false;
