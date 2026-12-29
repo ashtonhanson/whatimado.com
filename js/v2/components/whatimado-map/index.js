@@ -45,7 +45,7 @@ import {
   separateRoadmapTitles,
   trailNodeIds,
   wrapMapLabel
-} from "../../map/callouts.js?v=20261226-zoom8";
+} from "../../map/callouts.js?v=20261228-read1";
 import { segmentVerticalSpines } from "../../map/spines.js";
 import {
   clientToSvg,
@@ -1670,6 +1670,13 @@ export class WhatimadoMap extends HTMLElement {
       if (!animate && this._layoutGlide) this._easeCameraFrom(from, this._layoutGlide.durationMs);
       return true;
     }
+    /* Landing rest keeps the homepage camera. Once the prompt rises for typing or chat, fit the demo map into the band above it. */
+    const landingRest = isOpenHomePhase() && (snap === "bottom" || snap === "mobile-focus" || snap == null);
+    if (!landingRest && this._fitVisibleConstellation()) {
+      if (animate) this._easeCameraFrom(from, CAMERA_EASE_MS);
+      else if (this._layoutGlide) this._easeCameraFrom(from, this._layoutGlide.durationMs);
+      return true;
+    }
     /* Ghost constellation above the chat: leave room so Mission/Next Step stays above its dot. */
     const allGhost = this._liveNodes.every((node) => String(node.id).startsWith("ghost-"));
     const options = allGhost
@@ -1870,6 +1877,15 @@ export class WhatimadoMap extends HTMLElement {
   }
 
   /**
+   * Demo constellation or possibility map: keep every live node in the band above the prompt.
+   * @returns {boolean}
+   */
+  _fitVisibleConstellation() {
+    const ids = new Set(this._liveNodes.map((node) => node.id));
+    return ids.size ? this._fitIdsInOpenBand(ids, { allowShrink: true }) : false;
+  }
+
+  /**
    * Default roadmap camera (load, 3/4, bottom snap, crosshair): fit most of the
    * selected path and center it in the space above the prompt.
    * @returns {boolean}
@@ -1877,6 +1893,17 @@ export class WhatimadoMap extends HTMLElement {
   _fitWorkPicture() {
     const ids = this._workPictureIds();
     if (!ids) return false;
+    return this._fitIdsInOpenBand(ids, { allowShrink: true });
+  }
+
+  /**
+   * Scale and center these nodes in the space above the prompt.
+   * @param {Set<string>} ids
+   * @param {{ allowShrink?: boolean }} [options]
+   * @returns {boolean}
+   */
+  _fitIdsInOpenBand(ids, { allowShrink = true } = {}) {
+    if (!ids?.size) return false;
     const stage = this.querySelector(".whatimado-map__stage")?.getBoundingClientRect();
     const band = this._openBand();
     if (!stage || !band) return false;
@@ -1887,12 +1914,16 @@ export class WhatimadoMap extends HTMLElement {
     const midX = chatFollowCenterX(stage);
     const mobile = window.matchMedia("(max-width: 900px)").matches;
     /* Shrink far enough to show most of the selected path; keep a floor so dots do not vanish. */
-    const floor = mobile ? Math.max(ZOOM_OVERVIEW_MIN, 0.1) : Math.max(0.2, mapLayoutZoom() * 0.48);
+    const floor = !allowShrink
+      ? mapLayoutZoom()
+      : mobile
+        ? Math.max(ZOOM_OVERVIEW_MIN, 0.1)
+        : Math.max(0.16, mapLayoutZoom() * 0.38);
 
     this._stopCameraEase();
     this._stopPanGlide();
     this._zoom = mapLayoutZoom();
-    for (let pass = 0; pass < 5; pass++) {
+    for (let pass = 0; pass < 8; pass++) {
       this._applyPanTransform();
       this._layoutCallouts();
       const box = this._workPictureScreenBox(ids);
@@ -1903,8 +1934,15 @@ export class WhatimadoMap extends HTMLElement {
         midX - (box.left + box.right) / 2,
         (top + bottom) / 2 - (box.top + box.bottom) / 2
       );
-      if (Math.max(overflowX, overflowY) < 2 || this._zoom <= floor + 0.001 || pass === 4) {
+      const placed = this._workPictureScreenBox(ids) || box;
+      const outside =
+        placed.top < top + 2 ||
+        placed.bottom > bottom - 2 ||
+        placed.left < stage.left + pad ||
+        placed.right > stage.right - pad;
+      if ((!outside && Math.max(overflowX, overflowY) < 2) || this._zoom <= floor + 0.001 || pass === 7) {
         this._fitZoomFloor = this._zoom;
+        this._layoutCallouts();
         return true;
       }
       const unit = this._liveLayer?.getScreenCTM();
@@ -1915,7 +1953,8 @@ export class WhatimadoMap extends HTMLElement {
       const spanX = Math.max(0.04, Math.max(...xs) - Math.min(...xs)) * VIEW_W * Math.abs(unit.a);
       const spanY = Math.max(0.04, Math.max(...ys) - Math.min(...ys)) * VIEW_H * Math.abs(unit.d);
       const shrink = Math.max(overflowX / Math.max(1, spanX), overflowY / Math.max(1, spanY), 0);
-      this._zoom = Math.max(floor, this._zoom * Math.max(0.55, 1 - shrink));
+      /* Ease down in small steps so the map stays as large as the band allows. */
+      this._zoom = Math.max(floor, this._zoom * Math.max(0.84, 1 - shrink * 0.7));
     }
     this._fitZoomFloor = this._zoom;
     return true;
@@ -3707,9 +3746,7 @@ export class WhatimadoMap extends HTMLElement {
         items = buildItems();
         if (!items.length) return;
         /* Placement is relative to each dot only, so moving the map never shifts a title. */
-        placeTitlesRoadmapStyle(items, null, openHome ? HOME_TITLE_GAP_PX : TITLE_GAP_PX, {
-          pathsRight: !openHome
-        });
+        placeTitlesRoadmapStyle(items, null, openHome ? HOME_TITLE_GAP_PX : TITLE_GAP_PX);
         if (phoneMission) {
           // Keep alternate titles on the far side of their spine, out of the task column.
           for (const item of items) {

@@ -1,6 +1,6 @@
 import { appStore, touchJourney } from "../state/store.js";
 import { callAdvisor } from "../advisor.js";
-import { appendMessage, continuationThread, scrollFrameChildIntoView, setStatusMessage } from "../ui.js?v=20261222-whole1";
+import { appendMessage, continuationThread, rememberAdvisorMessage, scrollFrameChildIntoView, setStatusMessage } from "../ui.js?v=20261228-read1";
 import { hideIntakeChips, renderIntakeChips } from "../components/profile-chips.js";
 import { renderPathCards } from "../components/path-cards.js?v=20261222-goal1";
 import {
@@ -90,9 +90,8 @@ export function createPathMapController(ui) {
   function pushAdvisor(text, { skipScroll = false, head = false } = {}) {
     const thread = head ? messagesEl : threadEl();
     if (!thread) return;
-    const messageIndex = appStore.journey.messages.length;
+    const messageIndex = rememberAdvisorMessage(appStore.journey.messages, text);
     appendMessage(thread, "advisor", text, { skipScroll, messageIndex });
-    appStore.journey.messages.push({ role: "assistant", content: text });
     touchJourney();
     layout();
     flush();

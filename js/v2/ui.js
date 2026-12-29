@@ -73,7 +73,38 @@ export function advisorSoundsUncertain(value) {
  *   editable?: boolean
  * }} [options]
  */
+/**
+ * Keep one advisor turn in storage until the user replies.
+ * @param {Array<{ role: string, content: string }>} messages
+ * @param {string} text
+ * @returns {number} Index of the advisor turn that now holds this text
+ */
+export function rememberAdvisorMessage(messages, text) {
+  const last = messages[messages.length - 1];
+  if (last && last.role !== "user") {
+    last.content = `${String(last.content || "").trim()}\n\n${String(text || "").trim()}`.trim();
+    return messages.length - 1;
+  }
+  messages.push({ role: "assistant", content: text });
+  return messages.length - 1;
+}
+
 export function appendMessage(container, role, content, options = {}) {
+  if (role === "advisor" && !options.typing && container) {
+    const lastMsg = [...container.querySelectorAll(".v2-msg:not(.v2-msg--typing)")].at(-1);
+    if (lastMsg?.classList.contains("v2-msg--advisor") && !lastMsg.classList.contains("v2-msg--typing")) {
+      const body = lastMsg.querySelector(".v2-msg-body");
+      if (body) {
+        const parsed = parseAdvisorCheck(content);
+        body.insertAdjacentHTML("beforeend", `<br><br>${formatMessageHtml(parsed.body || content)}`);
+        if (Number.isInteger(options.messageIndex)) lastMsg.dataset.msgIndex = String(options.messageIndex);
+        if (!options.skipScroll) scrollFrameChildIntoView(lastMsg, { toEnd: true });
+        syncFrameHasChat();
+        return lastMsg;
+      }
+    }
+  }
+
   const wrap = document.createElement("div");
   wrap.className = `v2-msg v2-msg--${role} v2-text-box v2-text-box--${role === "user" ? "prompt" : "response"}${options.typing ? " v2-msg--typing" : ""}`;
 

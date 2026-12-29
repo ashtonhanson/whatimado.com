@@ -2,7 +2,7 @@ import { callAdvisor } from "../advisor.js";
 import { buildSharedPromptContext } from "../state/goal-brief.js";
 import { graphStore } from "../graph-store.js";
 import { appStore, touchJourney } from "../state/store.js";
-import { appendMessage, escapeHtml } from "../ui.js?v=20261222-whole1";
+import { appendMessage, escapeHtml } from "../ui.js?v=20261228-read1";
 
 /** @typedef {{ role: "user"|"assistant", content: string }} TaskMessage */
 /** @typedef {{ messages: TaskMessage[], composerDraft?: string }} TaskChatThread */

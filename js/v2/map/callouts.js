@@ -284,18 +284,17 @@ function stackRightTitles(items) {
 }
 
 /**
- * Task and unchosen path titles sit gap px to the right of their dots; every other
- * title sits gap px above the node. The homepage map puts every title above.
+ * Task titles sit gap px to the right of their dots; every other title sits
+ * gap px above the node so path names stay readable over their own dots.
  * @param {Array<{ role?: string, nx: number, ny: number, nr?: number, w: number, h: number, left: number, top: number, side?: string }>} items
  * @param {{ left: number, right: number } | null} [bounds]
  * @param {number} [gap]
- * @param {{ pathsRight?: boolean }} [options]
  */
-export function placeTitlesRoadmapStyle(items, bounds = null, gap = 5, { pathsRight = true } = {}) {
+export function placeTitlesRoadmapStyle(items, bounds = null, gap = 5) {
   const tasks = [];
   const rest = [];
   for (const item of items) {
-    if (item.role === "task" || (pathsRight && item.kind === "path")) tasks.push(item);
+    if (item.role === "task") tasks.push(item);
     else rest.push(item);
   }
   placeTitlesAbove(rest, bounds, gap);
@@ -303,34 +302,6 @@ export function placeTitlesRoadmapStyle(items, bounds = null, gap = 5, { pathsRi
     item.side = "right";
     item.left = item.nx + (item.nr || 6) + gap;
     item.top = item.ny - item.h / 2;
-  }
-  /* A dot in the way on the right sends a path title above its own dot when that spot is clear,
-     so it never drifts away from the node it names. You's title has not picked above or
-     below yet, so it cannot block anything here. */
-  const settled = rest.filter((item) => item.kind !== "start");
-  for (const item of tasks) {
-    if (item.role === "task") continue;
-    const nominal = item.left;
-    stepRightPastDots(item, items, gap);
-    if (item.left <= nominal + 0.5 && !settled.some((other) => boxesTouch(item, other))) {
-      settled.push(item);
-      continue;
-    }
-    const above = {
-      left: item.nx - item.w / 2,
-      top: item.ny - (item.nr || 6) - gap - item.h + Math.min(item.descent || 0, 2),
-      w: item.w,
-      h: item.h
-    };
-    const clear =
-      !items.some((dot) => dot !== item && dotInBox(dot, above)) &&
-      !settled.some((other) => boxesTouch(above, other));
-    if (clear) {
-      item.side = "above";
-      item.left = above.left;
-      item.top = above.top;
-      settled.push(item);
-    }
   }
   const right = tasks.filter((item) => item.side === "right");
   right.forEach((item) => {

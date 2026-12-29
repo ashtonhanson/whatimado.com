@@ -1,6 +1,6 @@
 import { appStore, touchJourney } from "../state/store.js";
 import { callAdvisor } from "../advisor.js";
-import { appendMessage, continuationThread, scrollFrameChildIntoView, setStatusMessage } from "../ui.js?v=20261222-whole1";
+import { appendMessage, continuationThread, rememberAdvisorMessage, scrollFrameChildIntoView, setStatusMessage } from "../ui.js?v=20261228-read1";
 import { hideIntakeChips } from "../components/profile-chips.js";
 import { PHASE } from "../phases.js";
 import { buildSharedPromptContext } from "../state/goal-brief.js";
@@ -43,9 +43,8 @@ export function createConfirmGateController(ui) {
   function pushAdvisor(text, { skipScroll = false } = {}) {
     const thread = continuationThread(messagesEl);
     if (!thread) return;
-    const messageIndex = appStore.journey.messages.length;
+    const messageIndex = rememberAdvisorMessage(appStore.journey.messages, text);
     appendMessage(thread, "advisor", text, { skipScroll, messageIndex });
-    appStore.journey.messages.push({ role: "assistant", content: text });
     touchJourney();
     layout();
     flush();

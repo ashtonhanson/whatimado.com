@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { keepRoadmapTitlesNearNodes, placeTitlesAbove, separateHomeTitles, separateRoadmapTitles, trailNodeIds } from "./callouts.js";
+import { keepRoadmapTitlesNearNodes, placeTitlesAbove, placeTitlesRoadmapStyle, separateHomeTitles, separateRoadmapTitles, trailNodeIds } from "./callouts.js";
 
 test("landing titles never overlap, even through the idle float", () => {
   const dot = (nx, ny) => ({ nx, ny, nr: 6 });
@@ -96,6 +96,20 @@ test("roadmap titles move off a fixed goal title", () => {
   const overlapX = Math.min(title.left + title.w, goal.right) - Math.max(title.left, goal.left);
   const overlapY = Math.min(title.top + title.h, goal.bottom) - Math.max(title.top, goal.top);
   assert.ok(overlapX <= 0 || overlapY <= 0);
+});
+
+test("path titles sit above their own nodes so names stay readable", () => {
+  const items = [
+    { kind: "start", nx: 80, ny: 180, nr: 6, w: 28, h: 12, left: 0, top: 0 },
+    { kind: "path", nx: 160, ny: 90, nr: 6, w: 120, h: 14, left: 0, top: 0 },
+    { kind: "path", nx: 240, ny: 90, nr: 6, w: 110, h: 14, left: 0, top: 0 }
+  ];
+  placeTitlesRoadmapStyle(items, { left: 0, right: 400 }, 8);
+  for (const item of items.filter((entry) => entry.kind === "path")) {
+    assert.equal(item.side, "above");
+    assert.ok(item.top + item.h <= item.ny - item.nr, "path title sits above its node");
+    assert.ok(Math.abs(item.left + item.w / 2 - item.nx) < 1, "path title stays centered on its node");
+  }
 });
 
 test("roadmap titles that sit too close are given the same pad", () => {

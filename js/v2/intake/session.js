@@ -2,7 +2,7 @@ import { appStore, touchJourney } from "../state/store.js";
 import { setUserProfileField } from "../state/user-profile.js";
 import { emptyLocationDraft, hasUsableLocation, isLocationSkip, locationFromDraft } from "../state/location.js";
 import { callAdvisor } from "../advisor.js";
-import { appendMessage, scrollFrameChildIntoView } from "../ui.js?v=20261222-whole1";
+import { appendMessage, rememberAdvisorMessage, scrollFrameChildIntoView } from "../ui.js?v=20261228-read1";
 import { hideIntakeChips, renderIntakeChips } from "../components/profile-chips.js";
 import { PATH_MODE, parsePathMode, pathModeLabel } from "./path-mode.js";
 import { buildClarifyingPrompt, clarifyingFallback, isFounderOrProjectPrompt, shouldAdvancePastClarifying } from "./clarifying.js";
@@ -70,9 +70,8 @@ export function createIntakeController(ui) {
 
   function pushAdvisor(text) {
     if (!messagesEl) return;
-    const messageIndex = appStore.journey.messages.length;
+    const messageIndex = rememberAdvisorMessage(appStore.journey.messages, text);
     appendMessage(messagesEl, "advisor", text, { messageIndex });
-    appStore.journey.messages.push({ role: "assistant", content: text });
     touchJourney();
     layout();
     flush();
@@ -180,7 +179,7 @@ export function createIntakeController(ui) {
   function lastAssistantText() {
     const msgs = appStore.journey.messages;
     for (let i = msgs.length - 1; i >= 0; i -= 1) {
-      if (msgs[i].role === "assistant") return msgs[i].content;
+      if (msgs[i].role !== "user") return msgs[i].content;
     }
     return "";
   }

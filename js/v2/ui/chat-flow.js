@@ -7,8 +7,9 @@ import {
   escapeHtml,
   scrollFrameChildIntoView,
   setStatusMessage,
-  syncFrameHasChat
-} from "../ui.js?v=20261222-whole1";
+  syncFrameHasChat,
+  rememberAdvisorMessage
+} from "../ui.js?v=20261228-read1";
 import { notifyFrameLayout } from "../layout/notify-frame-layout.js";
 import { MOBILE_GLIDE_EASE_MS, MOBILE_MQ, SNAP } from "../dock/constants.js";
 import { appStore, resetAppStore, touchJourney } from "../state/store.js";
@@ -42,10 +43,10 @@ import { readSession } from "../state/guest-account.js";
 import { closeActivePageIfOpen } from "./pages.js";
 import { journeyHasActiveWork, newMapConfirmMessage } from "./journey-work.js";
 import { confirmStartNewMap } from "./new-map-dialog.js";
-import { createIntakeController } from "../intake/session.js?v=20261222-whole1";
-import { createPathMapController } from "../map/session.js?v=20261222-goal1";
+import { createIntakeController } from "../intake/session.js?v=20261228-read1";
+import { createPathMapController } from "../map/session.js?v=20261228-read1";
 import { fallbackIdeas } from "../map/ideas.js?v=20261222-goal1";
-import { createConfirmGateController } from "../roadmap/session.js?v=20261222-whole1";
+import { createConfirmGateController } from "../roadmap/session.js?v=20261228-read1";
 import { createMissionsController } from "../roadmap/missions.js";
 import { applyStructuredMissionUpdate, buildDifficultyPrompt, fallbackDifficultyUpdate, parseDifficultyUpdate } from "../roadmap/difficulty.js";
 import { canRoadmapUndo, pushRoadmapUndo } from "../roadmap/roadmap-undo.js";
@@ -922,25 +923,16 @@ export function initChatFlow(ctx) {
       );
       typingEl.remove();
       const finalText = reply || "Thanks for the correction — what else should I adjust?";
-      const messageIndex = appStore.journey.messages.length;
+      const messageIndex = rememberAdvisorMessage(appStore.journey.messages, finalText);
       appendMessage(thread, "advisor", finalText, { messageIndex });
-      appStore.journey.messages.push({ role: "assistant", content: finalText });
       touchJourney();
       flushPersist();
       layout();
     } catch (error) {
       typingEl.remove();
-      const messageIndex = appStore.journey.messages.length;
-      appendMessage(
-        thread,
-        "advisor",
-        "I saved your edit, but could not refresh the reply. Send another message when you are ready.",
-        { messageIndex }
-      );
-      appStore.journey.messages.push({
-        role: "assistant",
-        content: "I saved your edit, but could not refresh the reply. Send another message when you are ready."
-      });
+      const failText = "I saved your edit, but could not refresh the reply. Send another message when you are ready.";
+      const messageIndex = rememberAdvisorMessage(appStore.journey.messages, failText);
+      appendMessage(thread, "advisor", failText, { messageIndex });
       touchJourney();
       flushPersist();
       layout();
@@ -979,9 +971,8 @@ export function initChatFlow(ctx) {
       appStore.journey.threadBreak = appStore.journey.messages.length;
     }
     const intro = "Here are a few directions that could fit — tap a node or card to explore.";
-    const introIndex = appStore.journey.messages.length;
+    const introIndex = rememberAdvisorMessage(appStore.journey.messages, intro);
     appendMessage(messagesEl, "advisor", intro, { messageIndex: introIndex, skipScroll: true });
-    appStore.journey.messages.push({ role: "assistant", content: intro });
     applyPathsToMap();
     settleFrameAfterPathsReady();
     layout();
@@ -1163,9 +1154,8 @@ export function initChatFlow(ctx) {
         applyPathsToMap();
         settleFrameAfterPathsReady();
         const note = "Here are the paths again — tap a card to explore.";
-        const noteIndex = appStore.journey.messages.length;
+        const noteIndex = rememberAdvisorMessage(appStore.journey.messages, note);
         appendMessage(thread, "advisor", note, { messageIndex: noteIndex });
-        appStore.journey.messages.push({ role: "assistant", content: note });
         touchJourney();
         flushPersist();
         layout();
@@ -1192,10 +1182,9 @@ export function initChatFlow(ctx) {
         );
         typingEl.remove();
         const finalText = reply || "I'm here — tell me a bit more about what you're hoping changes.";
-        const advisorIndex = appStore.journey.messages.length;
+        const advisorIndex = rememberAdvisorMessage(appStore.journey.messages, finalText);
         appendMessage(thread, "advisor", finalText, { messageIndex: advisorIndex });
         layout();
-        appStore.journey.messages.push({ role: "assistant", content: finalText });
         touchJourney();
         flushPersist();
 
@@ -1212,13 +1201,9 @@ export function initChatFlow(ctx) {
         }
       } catch (error) {
         typingEl.remove();
-        const errIndex = appStore.journey.messages.length;
-        appendMessage(
-          thread,
-          "advisor",
-          `I couldn't reach the advisor right now (${error?.message || "unknown error"}). Check your connection or OpenRouter balance.`,
-          { messageIndex: errIndex }
-        );
+        const errText = `I couldn't reach the advisor right now (${error?.message || "unknown error"}). Check your connection or OpenRouter balance.`;
+        const errIndex = rememberAdvisorMessage(appStore.journey.messages, errText);
+        appendMessage(thread, "advisor", errText, { messageIndex: errIndex });
         layout();
         flushPersist();
       }
@@ -1276,9 +1261,8 @@ export function initChatFlow(ctx) {
     }
     if (ticket !== difficultyTicket) return;
     typingEl.remove();
-    const spokenIndex = appStore.journey.messages.length;
+    const spokenIndex = rememberAdvisorMessage(appStore.journey.messages, spoken);
     appendMessage(thread, "advisor", spoken, { messageIndex: spokenIndex });
-    appStore.journey.messages.push({ role: "advisor", content: spoken });
     touchJourney();
 
     const offer = document.createElement("div");
@@ -1353,8 +1337,8 @@ export function initChatFlow(ctx) {
     const spoken = titles.length
       ? `Continuation missions:\n${titles.map((title) => `• ${title}`).join("\n")}`
       : "Continuation missions will show here as you add them.";
-    appendMessage(thread, "advisor", spoken, { skipScroll: true });
-    appStore.journey.messages.push({ role: "advisor", content: spoken });
+    const spokenIndex = rememberAdvisorMessage(appStore.journey.messages, spoken);
+    appendMessage(thread, "advisor", spoken, { skipScroll: true, messageIndex: spokenIndex });
     touchJourney();
     flushPersist();
 
@@ -1527,6 +1511,8 @@ export function initChatFlow(ctx) {
     }
     mapEl?.lockFromFrame();
     mapEl?.syncSnapCamera({ animate: true });
+    /* Titles paint after the camera lands. Fit again once they have a real size. */
+    window.requestAnimationFrame(() => mapEl?.syncSnapCamera({ animate: false }));
   });
 
   frameEl?.addEventListener("frame-drag-end", () => {
