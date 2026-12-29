@@ -98,18 +98,38 @@ test("roadmap titles move off a fixed goal title", () => {
   assert.ok(overlapX <= 0 || overlapY <= 0);
 });
 
-test("path titles sit above their own nodes so names stay readable", () => {
+test("unused path titles sit beside their own nodes so names stay readable", () => {
   const items = [
     { kind: "start", nx: 80, ny: 180, nr: 6, w: 28, h: 12, left: 0, top: 0 },
-    { kind: "path", nx: 160, ny: 90, nr: 6, w: 120, h: 14, left: 0, top: 0 },
-    { kind: "path", nx: 240, ny: 90, nr: 6, w: 110, h: 14, left: 0, top: 0 }
+    { kind: "main", nx: 180, ny: 120, nr: 6, w: 90, h: 16, left: 0, top: 0 },
+    { kind: "path", nx: 180, ny: 168, nr: 6, w: 120, h: 14, left: 0, top: 0 },
+    { kind: "path", nx: 180, ny: 216, nr: 6, w: 110, h: 14, left: 0, top: 0 }
   ];
   placeTitlesRoadmapStyle(items, { left: 0, right: 400 }, 8);
   for (const item of items.filter((entry) => entry.kind === "path")) {
-    assert.equal(item.side, "above");
-    assert.ok(item.top + item.h <= item.ny - item.nr, "path title sits above its node");
-    assert.ok(Math.abs(item.left + item.w / 2 - item.nx) < 1, "path title stays centered on its node");
+    assert.equal(item.side, "right");
+    assert.ok(Math.abs(item.top + item.h / 2 - item.ny) < 1, "path title stays level with its node");
+    assert.ok(item.left >= item.nx + item.nr, "right title clears the node");
   }
+});
+
+test("mission titles sit above their nodes and task titles sit to the right", () => {
+  const items = [
+    { kind: "start", nx: 40, ny: 160, nr: 6, w: 24, h: 12, left: 0, top: 0 },
+    { kind: "main", nx: 140, ny: 160, nr: 6, w: 90, h: 16, left: 0, top: 0 },
+    { role: "mission", nx: 260, ny: 160, nr: 6, w: 80, h: 16, left: 0, top: 0 },
+    { role: "task", nx: 260, ny: 210, nr: 6, w: 70, h: 14, left: 0, top: 0 }
+  ];
+  placeTitlesRoadmapStyle(items, { left: 0, right: 420 }, 8);
+  const mission = items.find((item) => item.role === "mission");
+  const task = items.find((item) => item.role === "task");
+  const selected = items.find((item) => item.kind === "main");
+  assert.equal(mission.side, "above");
+  assert.ok(mission.top + mission.h <= mission.ny - mission.nr);
+  assert.equal(selected.side, "above");
+  assert.equal(task.side, "right");
+  assert.ok(task.left >= task.nx + task.nr);
+  assert.ok(Math.abs(task.top + task.h / 2 - task.ny) < 1);
 });
 
 test("roadmap titles that sit too close are given the same pad", () => {

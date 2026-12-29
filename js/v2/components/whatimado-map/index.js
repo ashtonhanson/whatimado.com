@@ -45,7 +45,7 @@ import {
   separateRoadmapTitles,
   trailNodeIds,
   wrapMapLabel
-} from "../../map/callouts.js?v=20261228-read1";
+} from "../../map/callouts.js?v=20261229-titles4";
 import { segmentVerticalSpines } from "../../map/spines.js";
 import {
   clientToSvg,
@@ -270,6 +270,9 @@ function clearTitleFromNodes(item, nodes) {
     for (const node of nodes) {
       const apart = Math.hypot(node.nx - item.nx, node.ny - item.ny);
       if (apart < 2 || apart > item.nr + node.nr + 36) continue;
+      /* A later column is spaced by layout, not by walking this title across it. */
+      if (item.side === "right" && node.nx > item.nx + (item.nr || 6) + 22) continue;
+      if (item.side === "left" && node.nx < item.nx - (item.nr || 6) - 22) continue;
       const box = { left: item.left, right: item.left + item.w, top: item.top, bottom: item.top + item.h };
       const obs = {
         left: node.nx - node.nr - 3,
@@ -1860,18 +1863,24 @@ export class WhatimadoMap extends HTMLElement {
   }
 
   /**
-   * You, the selected path, its missions and tasks, plus the goal.
-   * Alternate paths stay out so the selected roadmap can sit in the prompt band.
+   * You, every roadmap path, missions, tasks, and the goal.
+   * Unused path titles sit beside their nodes, so the fit keeps that column above the prompt.
    * @returns {Set<string>|null}
    */
   _workPictureIds() {
-    const pathId = appStore.journey.roadmapPathId || this._selectedId || graphStore.selectedId;
     const ids = new Set();
     this._liveNodes.forEach((node) => {
-      if (node.type === "start" || node.type === "mission" || node.type === "task" || node.type === "more" || node.type === "goal") {
+      if (
+        node.type === "start" ||
+        node.type === "path" ||
+        node.type === "mission" ||
+        node.type === "task" ||
+        node.type === "more" ||
+        node.type === "goal" ||
+        node.type === "action"
+      ) {
         ids.add(node.id);
       }
-      if (node.type === "path" && (!pathId || node.id === pathId)) ids.add(node.id);
     });
     return ids.size ? ids : null;
   }
@@ -1918,7 +1927,7 @@ export class WhatimadoMap extends HTMLElement {
       ? mapLayoutZoom()
       : mobile
         ? Math.max(ZOOM_OVERVIEW_MIN, 0.1)
-        : Math.max(0.16, mapLayoutZoom() * 0.38);
+        : Math.max(0.12, mapLayoutZoom() * 0.28);
 
     this._stopCameraEase();
     this._stopPanGlide();
@@ -3720,12 +3729,15 @@ export class WhatimadoMap extends HTMLElement {
       /* Title box height on screen; the phone landing runs a few sizes smaller. */
       const phoneMission = mobile && this._liveNodes.some((node) => node.type === "mission");
       const fittedZoom = this._fitZoomFloor > 0 ? this._fitZoomFloor : this._zoom || 1;
-      const zoomScale = Math.min(1, (this._zoom || 1) / fittedZoom);
+      const layoutZoom = mapLayoutZoom();
+      const zoom = this._zoom || 1;
+      /* Fit can shrink below layout zoom. Titles follow that shrink so they stay in the column gaps. */
+      const zoomScale = Math.min(1, zoom / fittedZoom, zoom / layoutZoom);
       const fittedTarget = phoneMission
         ? Math.max(14, Math.min(LABEL_SCREEN_PX, (stageRect.bottom - this._workPictureTop()) * 0.125))
         : mobile && openHome ? LABEL_SCREEN_PX - 5 : LABEL_SCREEN_PX;
       /* At the fitted zoom, titles keep their current size. Zoomed out, they shrink with the map. */
-      const titleFloor = zoomScale < 0.35 ? 6 : 10;
+      const titleFloor = zoomScale < 0.28 ? 5 : 7;
       let labelTarget = zoomScale >= 0.98 ? fittedTarget : Math.max(titleFloor, fittedTarget * zoomScale);
       /* Phone: You and everything branching off it (spokes, unchosen paths) run two sizes smaller. */
       const youSpoke = (text) => {
@@ -3735,7 +3747,7 @@ export class WhatimadoMap extends HTMLElement {
         if ((group.getAttribute("data-node-id") || "").startsWith("option-")) return true;
         return group.classList.contains("is-roadmap") && !group.classList.contains("is-selected");
       };
-      for (let attempt = 0; attempt < 4; attempt += 1) {
+      for (let attempt = 0; attempt < 6; attempt += 1) {
         const fontPx = this._fitLabelFont(texts, labelTarget);
         if (mobile && !openHome) {
           const smaller = `${(fontPx * (labelTarget - 2)) / labelTarget}px`;
@@ -3798,9 +3810,22 @@ export class WhatimadoMap extends HTMLElement {
           .map((box) => ({ left: box.left, top: box.top, w: box.width, h: box.height }));
         separateRoadmapTitles(items, TITLE_GAP_PX, goalBoxes);
         const titlesOverlap = crowdedPairs(items).length > 0;
-        if (!kickerDisplaced(items) && !titlesOverlap) break;
-        if (titlesOverlap && labelTarget > 8) {
-          labelTarget = Math.max(8, labelTarget - 2);
+        const titlesHitNodes = items.some((item) => {
+          if (!shown(item)) return false;
+          const box = { left: item.left, right: item.left + item.w, top: item.top, bottom: item.top + item.h };
+          return dots.some((dot) => {
+            if (Math.hypot(dot.nx - item.nx, dot.ny - item.ny) < 1) return false;
+            return screenBoxesOverlap(box, {
+              left: dot.nx - dot.nr,
+              right: dot.nx + dot.nr,
+              top: dot.ny - dot.nr,
+              bottom: dot.ny + dot.nr
+            }, 1);
+          });
+        });
+        if (!kickerDisplaced(items) && !titlesOverlap && !titlesHitNodes) break;
+        if ((titlesOverlap || titlesHitNodes) && labelTarget > 5) {
+          labelTarget = Math.max(5, labelTarget - 2);
           this._labelFontKey = "";
         }
         if (kickerDisplaced(items)) {

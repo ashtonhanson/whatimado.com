@@ -232,7 +232,8 @@ function dotInBox(dot, box) {
 }
 
 /**
- * Slide a right-side title further right until no dot sits under it.
+ * Slide a right-side title further right until no nearby dot sits under it.
+ * Later columns stay put: walking across them is what stacked titles on the next mission.
  * @param {{ nx: number, ny: number, nr?: number, w: number, h: number, left: number, top: number }} item
  * @param {Array<{ nx: number, ny: number, nr?: number }>} dots
  */
@@ -242,11 +243,34 @@ function stepRightPastDots(item, dots, gap = 5) {
     for (const dot of dots) {
       if (dot === item) continue;
       /* A zoomed-out map packs later columns close. Do not walk a title across them. */
+      if (dot.nx > item.nx + (item.nr || 6) + 22) continue;
       if (Math.hypot(dot.nx - item.nx, dot.ny - item.ny) > Math.max(40, item.w + 16)) continue;
       const r = (dot.nr || 6) + 3;
       if (dot.nx + r <= item.left || dot.nx - r >= item.left + item.w) continue;
       if (dot.ny + r <= item.top || dot.ny - r >= item.top + item.h) continue;
       item.left = dot.nx + (dot.nr || 6) + gap;
+      moved = true;
+    }
+    if (!moved) break;
+  }
+}
+
+/**
+ * Slide a left-side title further left until no nearby dot sits under it.
+ * @param {{ nx: number, ny: number, nr?: number, w: number, h: number, left: number, top: number }} item
+ * @param {Array<{ nx: number, ny: number, nr?: number }>} dots
+ */
+function stepLeftPastDots(item, dots, gap = 5) {
+  for (let pass = 0; pass < dots.length; pass += 1) {
+    let moved = false;
+    for (const dot of dots) {
+      if (dot === item) continue;
+      if (dot.nx < item.nx - (item.nr || 6) - 22) continue;
+      if (Math.hypot(dot.nx - item.nx, dot.ny - item.ny) > Math.max(40, item.w + 16)) continue;
+      const r = (dot.nr || 6) + 3;
+      if (dot.nx + r <= item.left || dot.nx - r >= item.left + item.w) continue;
+      if (dot.ny + r <= item.top || dot.ny - r >= item.top + item.h) continue;
+      item.left = dot.nx - (dot.nr || 6) - gap - item.w;
       moved = true;
     }
     if (!moved) break;
@@ -284,39 +308,56 @@ function stackRightTitles(items) {
 }
 
 /**
- * Task titles sit gap px to the right of their dots; every other title sits
- * gap px above the node so path names stay readable over their own dots.
- * @param {Array<{ role?: string, nx: number, ny: number, nr?: number, w: number, h: number, left: number, top: number, side?: string }>} items
+ * Demo nodes, the selected roadmap, and mission nodes keep titles above the dot.
+ * Task titles and unused roadmap titles sit beside the node so they stay off the spine.
+ * @param {{ role?: string, kind?: string, nodeId?: string }} item
+ */
+function titleSitsAboveNode(item) {
+  if (item.role === "mission" || item.kind === "main" || item.kind === "start") return true;
+  const id = String(item.nodeId || "");
+  return id.startsWith("ghost-") || id.startsWith("option-");
+}
+
+/**
+ * Task titles sit gap px to the right of their dots. Unused roadmap titles sit
+ * beside their dots. Mission titles, the selected roadmap, and demo nodes sit above.
+ * @param {Array<{ role?: string, kind?: string, nodeId?: string, nx: number, ny: number, nr?: number, w: number, h: number, left: number, top: number, side?: string }>} items
  * @param {{ left: number, right: number } | null} [bounds]
  * @param {number} [gap]
  */
 export function placeTitlesRoadmapStyle(items, bounds = null, gap = 5) {
-  const tasks = [];
+  const you = items.find((item) => item.kind === "start");
+  const beside = [];
   const rest = [];
   for (const item of items) {
-    if (item.role === "task") tasks.push(item);
+    if (!titleSitsAboveNode(item) && (item.role === "task" || item.kind === "path")) beside.push(item);
     else rest.push(item);
   }
   placeTitlesAbove(rest, bounds, gap);
-  for (const item of tasks) {
-    item.side = "right";
-    item.left = item.nx + (item.nr || 6) + gap;
+  const pathNodes = items.filter((item) => item.kind === "path" || item.kind === "main");
+  const fanned =
+    pathNodes.length >= 2 &&
+    pathNodes.some((a, index) => pathNodes.some((b, other) => other > index && Math.abs(a.nx - b.nx) > 24));
+  for (const item of beside) {
+    const outwardLeft = item.kind === "path" && fanned && you && item.nx < you.nx - 8;
+    item.side = outwardLeft ? "left" : "right";
+    item.left = outwardLeft ? item.nx - (item.nr || 6) - gap - item.w : item.nx + (item.nr || 6) + gap;
     item.top = item.ny - item.h / 2;
   }
-  const right = tasks.filter((item) => item.side === "right");
-  right.forEach((item) => {
-    item.left = item.nx + (item.nr || 6) + gap;
-  });
+  const right = beside.filter((item) => item.side === "right");
+  const left = beside.filter((item) => item.side === "left");
   for (let round = 0; round < 2; round += 1) {
     right.forEach((item) => stepRightPastDots(item, items, gap));
+    left.forEach((item) => stepLeftPastDots(item, items, gap));
     stackRightTitles(right);
+    stackRightTitles(left);
   }
   right.forEach((item) => stepRightPastDots(item, items, gap));
+  left.forEach((item) => stepLeftPastDots(item, items, gap));
   /*
    * Homepage / ghost constellation: YOU always stays centered above its dot.
    * Dropping it below put the word on the demo label and made it look untethered.
    */
-  const you = items.find((item) => item.kind === "start");
   if (!you) return;
   const openHomeYou = items.every(
     (item) =>
@@ -492,7 +533,7 @@ export function placeTitleBesideNode(items, bounds = null, { spineAbove = false 
     .reduce((best, item) => (!best || item.ny < best.ny ? item : best), null);
   others.forEach((item) => {
     if (item.nodeId === "option-settings" || item.nodeId === "option-analytics") return;
-    if (item.kind === "main" || item.role === "mission") {
+    if (item.role === "mission" || item.kind === "main") {
       placeAbove(item, 5);
       return;
     }

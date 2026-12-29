@@ -106,9 +106,34 @@ const PATH_LAYOUT_SLOTS = [
 
 export const MAX_PATH_NODES = PATH_LAYOUT_SLOTS.length;
 
-/** @param {AdvisorPath} path @param {number} index */
-function pathNodeFromAdvisor(path, index) {
-  const slot = PATH_LAYOUT_SLOTS[index] ?? PATH_LAYOUT_SLOTS[PATH_LAYOUT_SLOTS.length - 1];
+/**
+ * Spread possibility paths across an arc so a title beside one node clears the next.
+ * @param {number} index
+ * @param {number} count
+ */
+function pathFanSlot(index, count) {
+  const n = Math.max(1, Math.min(MAX_PATH_NODES, count));
+  if (n === 1) return { x: 0.5, y: 0.28 };
+  const t = Math.max(0, Math.min(1, index / (n - 1)));
+  return {
+    x: 0.14 + t * 0.72,
+    y: 0.52 - Math.sin(t * Math.PI) * 0.28
+  };
+}
+
+/** @param {GraphNode[]} nodes */
+function placePathFan(nodes) {
+  const paths = nodes.filter((node) => node.type === "path");
+  paths.forEach((node, index) => {
+    const slot = pathFanSlot(index, paths.length);
+    node.x = slot.x;
+    node.y = slot.y;
+  });
+}
+
+/** @param {AdvisorPath} path @param {number} index @param {number} [count] */
+function pathNodeFromAdvisor(path, index, count = index + 1) {
+  const slot = pathFanSlot(index, count);
   const title = String(path.title || path.label || `Path ${index + 1}`).trim();
   const tagline = String(path.tagline || path.description || "").trim();
   return {
@@ -144,7 +169,7 @@ export function loadAdvisorPaths(paths, options = {}) {
   const used = new Set(["start"]);
 
   trimmed.forEach((path, index) => {
-    const node = pathNodeFromAdvisor(path, index);
+    const node = pathNodeFromAdvisor(path, index, trimmed.length);
     let id = node.id;
     if (used.has(id)) id = sanitizePathId(`${id}-${index + 1}`, index);
     used.add(id);
@@ -157,6 +182,7 @@ export function loadAdvisorPaths(paths, options = {}) {
   possibilityEdges = null;
   graphStore.nodes = nodes;
   graphStore.edges = edges;
+  placePathFan(graphStore.nodes);
   const keep = options.keepSelectedId;
   graphStore.selectedId = keep && nodes.some((node) => node.id === keep) ? keep : null;
 }
@@ -179,7 +205,7 @@ export function appendAdvisorPaths(paths) {
 
   paths.slice(0, room).forEach((path, offset) => {
     const index = startIndex + offset;
-    const node = pathNodeFromAdvisor(path, index);
+    const node = pathNodeFromAdvisor(path, index, startIndex + Math.min(room, paths.length));
     let id = node.id;
     if (used.has(id)) id = sanitizePathId(`${id}-${index + 1}`, index);
     used.add(id);
@@ -189,6 +215,7 @@ export function appendAdvisorPaths(paths) {
     added.push(node);
   });
 
+  placePathFan(nodes);
   if (possibilityNodes && branchChosenId && added.length) showRoadmapBranch(branchChosenId);
   return added;
 }
@@ -575,7 +602,7 @@ function linkedMilestoneStep(milestones, nodes, extraTitles = []) {
   const zoom = mapLayoutZoom();
   const radiusPx = nodeRadiusSvg() * unit * zoom;
   /* Desktop 3/4 can sit below layout zoom, so leave extra title air between columns. */
-  const titleAir = isMobileMapLayout() ? 12 : 28;
+  const titleAir = isMobileMapLayout() ? 16 : 36;
   const gapPx = Math.max(radiusPx + 8 + maxTitlePx + titleAir + radiusPx, maxMissionPx + (isMobileMapLayout() ? 16 : 28));
   return Math.max(MISSION_STEP, gapPx / (unit * zoom));
 }
@@ -597,8 +624,9 @@ export function mapLayoutZoom() {
  * @param {GraphNode[]} nodes
  * @param {GraphNode[]} milestones
  */
-function linkedFirstMilestoneStep(pathSiblings, milestoneStep, nodes, milestones) {
+function linkedFirstMilestoneStep(pathSiblings, milestoneStep, nodes, milestones, chosenTitle = "") {
   const titles = pathSiblings.map((node) => node.title || node.label || "");
+  if (chosenTitle) titles.push(chosenTitle);
   return Math.max(milestoneStep, linkedMilestoneStep(milestones, nodes, titles));
 }
 
@@ -622,8 +650,15 @@ export function placeLinkedBranch(nodes, rotation, chosenId) {
       !tasks.includes(node) &&
       !linkedOffsets[node.id]
   );
+  const chosenNode = nodes.find((node) => node.id === chosenId);
   const milestoneStep = linkedMilestoneStep(milestones, nodes);
-  const firstStep = linkedFirstMilestoneStep(pathSiblings, milestoneStep, nodes, milestones);
+  const firstStep = linkedFirstMilestoneStep(
+    pathSiblings,
+    milestoneStep,
+    nodes,
+    milestones,
+    chosenNode?.title || chosenNode?.label || ""
+  );
   /* One equal column step: You→roadmap, roadmap→mission, and mission→mission. */
   const columnStepX = Math.max(milestoneStep, firstStep);
   const mobile = isMobileMapLayout();
@@ -642,7 +677,10 @@ export function placeLinkedBranch(nodes, rotation, chosenId) {
   const goalDist = plusDist + plusGap * 0.32 * spread;
   const originY = YOU_LINKED.y;
   const columnStep = stepForTitles([], { singleLine: true });
-  const siblingStep = columnStep;
+  const siblingStep = stepForTitles([
+    chosenNode?.title || chosenNode?.label || "",
+    ...pathSiblings.map((node) => node.title || node.label || "")
+  ]);
   const chosenX = originX + Math.cos(rotation) * chosenDist;
   const chosenY = originY + Math.sin(rotation) * chosenDist;
 
@@ -719,9 +757,9 @@ export function placeUnlinkedBranch(nodes, chosenId) {
       !tasks.includes(node) &&
       !unlinkedOffsets[node.id]
   );
-  const milestoneStep = Math.max(UNLINKED_MISSION_STEP, linkedMilestoneStep(milestones, nodes) * 0.85);
-  const columnGap = stepForTitles([], { singleLine: true });
-  const taskGap = columnGap;
+  const milestoneStep = Math.max(UNLINKED_MISSION_STEP, linkedMilestoneStep(milestones, nodes, column.map((node) => node.title || node.label || "")) * 0.85);
+  const columnGap = stepForTitles(column.map((node) => node.title || node.label || ""));
+  const taskGap = stepForTitles([], { singleLine: true });
   const columnTop = chosenSlot.dy + UNLINKED_COLUMN_PLUS_CLEAR;
 
   nodes.forEach((node) => {
