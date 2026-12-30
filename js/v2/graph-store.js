@@ -281,25 +281,11 @@ export const GHOST_GRAPH = {
 };
 
 /**
- * Phone landing: widen You's fan so spokes read longer and titles land on their
- * own dots. Keep the same vertical span as desktop so open-home zoom does not
- * shrink the whole constellation.
+ * Landing constellation. Phone and desktop share the same fan so the home map
+ * keeps the desktop shape inside the shorter phone band.
  */
 export function getGhostGraph() {
-  const mobile =
-    typeof window !== "undefined" && window.matchMedia("(max-width: 900px)").matches;
-  if (!mobile) return GHOST_GRAPH;
-  return {
-    nodes: [
-      { id: "ghost-start", type: "start", label: "You", x: 0.5, y: 0.82 },
-      { id: "ghost-stabilize", type: "path", label: "Stabilize", x: 0.03, y: 0.5 },
-      { id: "ghost-skills", type: "path", label: "Skills", x: 0.18, y: 0.26 },
-      { id: "ghost-train", type: "path", label: "Train", x: 0.82, y: 0.26 },
-      { id: "ghost-explore", type: "path", label: "Explore", x: 0.97, y: 0.5 },
-      { id: "ghost-mission", type: "mission", label: "Next step", x: 0.5, y: 0.08 }
-    ],
-    edges: GHOST_GRAPH.edges
-  };
+  return GHOST_GRAPH;
 }
 
 /** @param {string} id */
@@ -461,8 +447,9 @@ function linkedColumnStep() {
   const mobile = isMobileMapLayout();
   const scale = layoutScreenScale();
   const nodePx = nodeRadiusSvg() * 2 * scale;
-  const titlePx = mobile ? 20 : 22;
-  const gapPx = Math.max(nodePx, titlePx) + (mobile ? 12 : 14);
+  /* Task titles sit to the right, so the column only needs one title line plus a little air. */
+  const titlePx = 20;
+  const gapPx = Math.max(nodePx + 8, titlePx + (mobile ? 6 : 8));
   return Math.max(mobile ? 16 : 22, gapPx / scale);
 }
 
@@ -659,8 +646,8 @@ function linkedMilestoneStep(milestones, nodes, extraTitles = []) {
 }
 
 /**
- * The smallest zoom the roadmap fit uses. Titles keep a fixed screen size,
- * so columns are spaced for this zoom and the fit never goes below it.
+ * The default zoom the roadmap fit uses. Titles are sized for this camera
+ * and then scale with the map, so columns are spaced for this zoom.
  * @returns {number}
  */
 export function mapLayoutZoom() {

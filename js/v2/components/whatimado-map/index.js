@@ -46,7 +46,7 @@ import {
   separateRoadmapTitles,
   trailNodeIds,
   wrapMapLabel
-} from "../../map/callouts.js?v=20261229-focus6";
+} from "../../map/callouts.js?v=20261230-scale1";
 import { segmentVerticalSpines } from "../../map/spines.js";
 import {
   clientToSvg,
@@ -63,7 +63,7 @@ import {
   computeTimelineFrameFit,
   isOpenHomePhase,
   predictOpenHomeAuraBottom
-} from "../../map/pan.js?v=20261201-kicker-group11";
+} from "../../map/pan.js?v=20261230-scale1";
 
 /** How long the camera eases into a snap or crosshair home. */
 const CAMERA_EASE_MS = 360;
@@ -79,7 +79,7 @@ const EDGE_DASH_OFF = 5.75;
 const EDGE_TUCK = 0.6;
 /** The glowing trail line's width over a normal edge; must match map-canvas.css. */
 const EDGE_THICK_SCALE = 2.4;
-/** Painted height of one title line, in screen px, at every zoom. */
+/** Painted height of one title line, in screen px, at the default camera. */
 const LABEL_SCREEN_PX = 20;
 /** Screen px between a dot's edge and its title, above or to the right. */
 const TITLE_GAP_PX = 8;
@@ -160,8 +160,8 @@ function nodeMapTitleLines(node) {
     const label = mobile && node.type === "path" && short.length > 10 ? short.split(/\s+/)[0] : short;
     return label ? [label] : [];
   }
-  /* Phone mission titles stack so the last mission stays above its dot instead of riding the connector. */
-  return wrapMapLabel(node.title || node.label || "", mobile && node.type === "mission" ? 14 : 18);
+  /* Keep short mission titles on one line so the default camera can hold a 20px label. */
+  return wrapMapLabel(node.title || node.label || "", 18);
 }
 
 /** @param {DOMMatrix|null|undefined} ctm */
@@ -1976,7 +1976,7 @@ export class WhatimadoMap extends HTMLElement {
   }
 
   /** Frame the newly generated mission and its destination, not the earlier path spokes.
-   * Measure painted labels too: their size stays constant as the camera zooms out. */
+   * Measure painted labels too: they scale with the camera from the default size. */
   _fitMobileDestination(missionId) {
     const mission = this._liveNodes.filter((node) => node.type === "mission").at(-1);
     const goal = this._liveNodes.find((node) => node.type === "goal");
@@ -2009,7 +2009,7 @@ export class WhatimadoMap extends HTMLElement {
         this._fitZoomFloor = this._zoom;
         return true;
       }
-      // Remove the spill from the scalable distance between dots, not from fixed-size text.
+      // Remove the spill from the scalable distance between dots and titles.
       const unit = this._liveLayer.getScreenCTM();
       if (!unit) return false;
       const spanX = Math.abs(goal.x - mission.x) * VIEW_W * Math.abs(unit.a);
@@ -2376,26 +2376,16 @@ export class WhatimadoMap extends HTMLElement {
   }
 
   /**
-   * Between title fits, a camera zoom would grow or shrink every title and its gap.
-   * Counter-scale each title about the dot edge it hangs from so both stay put on screen.
-   * @param {number} z
+   * Titles live in map space, so a camera zoom scales them with the nodes.
+   * Clear any leftover counter-scale from the previous screen-size hold.
+   * @param {number} _z
    */
-  _holdLabelScreenSize(z) {
-    const fitZoom = this._calloutZoom;
-    if (!this._liveLayer || !Number.isFinite(fitZoom) || !(z > 0)) return;
-    const k = fitZoom / z;
-    const still = Math.abs(k - 1) < 0.0005;
+  _holdLabelScreenSize(_z) {
+    if (!this._liveLayer) return;
     this._liveLayer
       .querySelectorAll(".whatimado-map__label, .whatimado-map__kicker, .whatimado-map__goal-title, .whatimado-map__goal-income")
       .forEach((el) => {
-        if (still) {
-          el.removeAttribute("transform");
-          return;
-        }
-        const ax = el.dataset.anchorX;
-        const ay = el.dataset.anchorY;
-        if (ax == null || ay == null) return;
-        el.setAttribute("transform", `translate(${ax} ${ay}) scale(${k.toFixed(4)}) translate(${-ax} ${-ay})`);
+        el.removeAttribute("transform");
       });
   }
 
@@ -3376,7 +3366,7 @@ export class WhatimadoMap extends HTMLElement {
 
   /**
    * SVG text is scaled by the viewBox, so probe the painted height and
-   * choose a font that lands near 26px on screen (readable on phone and desktop).
+   * choose a font that lands at the requested screen size.
    * @param {SVGTextElement[]} texts
    */
   _applyLabelFont(texts, fontPx) {
@@ -3438,7 +3428,7 @@ export class WhatimadoMap extends HTMLElement {
 
   /**
    * Pick the SVG font size that paints `target` px tall on screen at the current
-   * camera, so titles stay one size whatever the zoom, pan, or chat focus.
+   * camera. Callers pass a rest size, then a zoom-scaled size so titles ride with the map.
    * @param {SVGTextElement[]} texts
    * @param {number} [target]
    */
@@ -3732,35 +3722,19 @@ export class WhatimadoMap extends HTMLElement {
       const openHome =
         isOpenHomePhase() ||
         texts.every((text) => (text.closest(".whatimado-map__node")?.getAttribute("data-node-id") || "").startsWith("ghost-"));
-      /* Title box height on screen; the phone landing runs a few sizes smaller. */
+      /* Title box height on screen at the default camera; zoom then scales that size. */
       const phoneMission = mobile && this._liveNodes.some((node) => node.type === "mission");
-      const fittedZoom = this._fitZoomFloor > 0 ? this._fitZoomFloor : this._zoom || 1;
-      const layoutZoom = mapLayoutZoom();
       const zoom = this._zoom || 1;
-      /* Fit can shrink below layout zoom. Titles follow that shrink so they stay in the column gaps. */
-      const zoomScale = Math.min(1, zoom / fittedZoom, zoom / layoutZoom);
-      const fittedTarget = phoneMission
-        ? Math.max(14, Math.min(LABEL_SCREEN_PX, (stageRect.bottom - this._workPictureTop()) * 0.125))
-        : mobile && openHome ? LABEL_SCREEN_PX - 5 : LABEL_SCREEN_PX;
-      /* At the fitted zoom, titles keep their current size. Zoomed out, they shrink with the map. */
-      const titleFloor = zoomScale < 0.28 ? 5 : 7;
-      let labelTarget = zoomScale >= 0.98 ? fittedTarget : Math.max(titleFloor, fittedTarget * zoomScale);
-      /* Phone: You and everything branching off it (spokes, unchosen paths) run two sizes smaller. */
-      const youSpoke = (text) => {
-        const group = text.closest(".whatimado-map__node");
-        if (!group) return false;
-        if (group.classList.contains("is-start")) return true;
-        if ((group.getAttribute("data-node-id") || "").startsWith("option-")) return true;
-        return group.classList.contains("is-roadmap") && !group.classList.contains("is-selected");
-      };
+      const layoutZoom = mapLayoutZoom();
+      /* Home rest is the landing camera. Roadmap rest is the layout zoom, so a tighter fit scales titles with the map. */
+      if (!this._userPanned) this._labelRestZoom = openHome ? zoom : layoutZoom;
+      const restZoom = this._labelRestZoom > 0 ? this._labelRestZoom : openHome ? zoom : layoutZoom;
+      /* Default camera: a normal 20px title. Zoomed out or in, titles follow the map. */
+      const zoomScale = restZoom > 0 ? zoom / restZoom : 1;
+      const fittedTarget = LABEL_SCREEN_PX;
+      let labelTarget = Math.max(6, fittedTarget * zoomScale);
       for (let attempt = 0; attempt < 6; attempt += 1) {
-        const fontPx = this._fitLabelFont(texts, labelTarget);
-        if (mobile && !openHome) {
-          const smaller = `${(fontPx * (labelTarget - 2)) / labelTarget}px`;
-          texts.forEach((text) => {
-            if (youSpoke(text)) text.style.fontSize = smaller;
-          });
-        }
+        this._fitLabelFont(texts, labelTarget);
         items = buildItems();
         if (!items.length) return;
         /* Placement is relative to each dot only, so moving the map never shifts a title. */
@@ -3831,8 +3805,13 @@ export class WhatimadoMap extends HTMLElement {
           });
         });
         if (!kickerDisplaced(items) && !titlesOverlap && !titlesHitNodes) break;
-        if ((titlesOverlap || titlesHitNodes) && labelTarget > 5) {
-          labelTarget = Math.max(5, labelTarget - 2);
+        /* Keep the default size readable. Zoomed out, the floor follows the map so titles can keep shrinking. */
+        const titleFloor =
+          zoomScale >= 0.98
+            ? 16
+            : Math.max(6, fittedTarget * Math.min(1, zoomScale) * 0.8);
+        if ((titlesOverlap || titlesHitNodes) && labelTarget > titleFloor) {
+          labelTarget = Math.max(titleFloor, labelTarget - 1);
           this._labelFontKey = "";
         }
         if (kickerDisplaced(items)) {
@@ -3848,6 +3827,7 @@ export class WhatimadoMap extends HTMLElement {
           item.kind === "path" ||
           item.kind === "main" ||
           item.role === "mission" ||
+          item.role === "task" ||
           item.nodeId === "option-settings" ||
           item.nodeId === "option-analytics" ||
           item.nodeId === "option-notes" ||
@@ -3858,6 +3838,7 @@ export class WhatimadoMap extends HTMLElement {
           (rank(a) < rank(b) ? a : b).group.classList.add("is-label-crowded");
         }
       }
+      pinTaskTitlesRight(items, TITLE_GAP_PX);
       this._writeCallouts(items);
       this._calloutZoom = this._zoom;
       this.classList.remove("is-titles-pending");

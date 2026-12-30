@@ -271,7 +271,7 @@ function computeOpenHomeBandPan(mapEl, gapPx, belowPadPx) {
   if (groupPad && demo && (mapEl._liveNodes || []).some((n) => n.type !== "goal")) {
     return computeOpenHomeGroupPan(mapEl, stageRect, dots, shiftY);
   }
-  const { scaleY } = unitsPerPixel(mapEl, stageRect);
+  const { scaleX, scaleY } = unitsPerPixel(mapEl, stageRect);
   const availablePx = Math.max(24, bottom - top);
   /* Phone home: fit to dot centers (not float/radius padding) so You spokes can grow longer. */
   let naturalPx = Math.max(1, dots.maxY - dots.minY) / scaleY;
@@ -292,7 +292,20 @@ function computeOpenHomeBandPan(mapEl, gapPx, belowPadPx) {
   const grow = MOBILE_MQ.matches ? 1.08 : (naturalPx + 15) / Math.max(1, naturalPx);
   const maxFit = availablePx / Math.max(1, naturalPx);
   const desired = Math.min(OPEN_HOME_ZOOM_MAX, Math.max(OPEN_HOME_ZOOM_MIN, maxFit) * grow);
-  const zoom = Math.max(0.42, Math.min(maxFit, desired));
+  let zoom = Math.max(0.42, Math.min(maxFit, desired));
+  /* Phone home uses the desktop fan, so also keep Stabilize/Explore titles inside the stage. */
+  if (MOBILE_MQ.matches) {
+    const xs = (mapEl._liveNodes || [])
+      .filter((n) => n.type !== "goal")
+      .map((n) => n.x * VIEW_W);
+    if (xs.length) {
+      const spanX = Math.max(1, Math.max(...xs) - Math.min(...xs));
+      const naturalW = spanX / scaleX;
+      const titlePad = 88;
+      const maxFitX = Math.max(24, stageRect.width - titlePad) / Math.max(1, naturalW);
+      zoom = Math.min(zoom, maxFitX);
+    }
+  }
   const fittedPx = naturalPx * zoom;
   const graphTop = top + Math.max(0, availablePx - fittedPx) / 2;
   const yPrime = (graphTop - stageRect.top) * scaleY;
@@ -344,7 +357,7 @@ export function isActiveRoadmapBranchNode(node, chosenPathId) {
 
 /**
  * Dot extents only, including how far the idle float lifts them.
- * Titles are drawn at a fixed screen size, so the fit reserves pixels for them.
+ * Titles scale with the camera, and the fit still reserves pixels for them at rest.
  * @param {import("../components/whatimado-map/index.js").WhatimadoMap} mapEl
  */
 /**
@@ -411,7 +424,7 @@ function svgMeetPaint(mapEl, stageRect) {
 /**
  * Scale and center the constellation in the band between the timeline and the prompt.
  * Uses the live viewBox meet (uniform) so a tall stage does not stretch the fit.
- * Titles keep a fixed screen size, so `reserve` holds the pixels they reach past the dots.
+ * Titles scale with the camera, so `reserve` holds the pixels they reach past the dots at rest.
  * `centerNodeId` stays centered unless that would shrink the map past its floor;
  * then it slides off center only as far as keeps everything on screen.
  * @param {import("../components/whatimado-map/index.js").WhatimadoMap} mapEl
