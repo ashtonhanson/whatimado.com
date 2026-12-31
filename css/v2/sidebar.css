@@ -4,7 +4,7 @@
   z-index: 50;
   visibility: visible;
   opacity: 1;
-  top: var(--v2-rail-inset);
+  top: calc(var(--v2-rail-inset) + var(--v2-page-brand-h));
   left: max(var(--v2-rail-inset), env(safe-area-inset-left, 0px));
   bottom: var(--v2-rail-inset);
   width: var(--v2-rail-w);
@@ -41,32 +41,39 @@
   overflow: visible;
 }
 
-.v2-rail-brand {
-  flex-shrink: 0;
-  padding: 0.85rem 0.9rem var(--v2-rail-stack-gap);
-  border-bottom: 1px solid rgba(110, 185, 232, 0.12);
-  background: transparent;
-}
-
-.v2-rail-header {
-  display: flex;
-  align-items: center;
-  justify-content: stretch;
-  gap: 0.45rem;
-  min-width: 0;
-  width: 100%;
-  box-sizing: border-box;
-  transition: gap var(--v2-rail-motion-duration) var(--v2-rail-motion-ease);
-}
-
-.v2-rail-logo-slot {
+.v2-page-brand.v2-rail-brand {
+  position: fixed;
+  z-index: 70;
+  top: max(0.7rem, env(safe-area-inset-top, 0px));
+  left: max(var(--v2-rail-inset), env(safe-area-inset-left, 0px));
+  right: max(var(--v2-rail-inset), env(safe-area-inset-right, 0px));
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.45rem;
-  flex: 1 1 auto;
-  min-width: 0;
-  width: 100%;
+  gap: 0.75rem;
+  min-height: var(--v2-page-brand-h);
+  padding: 0;
+  border: none;
+  background: transparent;
+  box-shadow: none;
+  pointer-events: none;
+}
+
+.v2-page-brand .v2-brand,
+.v2-page-brand .v2-mobile-header-controls,
+.v2-page-brand .v2-rail-toggle {
+  pointer-events: auto;
+}
+
+@media (min-width: 901px) {
+  .v2-page-brand .v2-mobile-header-controls {
+    display: none;
+  }
+}
+
+.v2-rail-header,
+.v2-rail-logo-slot {
+  display: none;
 }
 
 .v2-rail-tip {
@@ -126,11 +133,11 @@
 }
 
 .v2-rail--left.is-collapsed .v2-rail-toggle-icon--collapse {
-  display: block;
+  display: none;
 }
 
 .v2-rail--left.is-collapsed .v2-rail-toggle-icon--expand {
-  display: none;
+  display: block;
 }
 
 .v2-brand {
@@ -142,49 +149,28 @@
   color: inherit;
 }
 
-.v2-brand-mark {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 2.35rem;
-  height: 2.35rem;
-  margin: 0 auto;
-  font-family: var(--v2-font-hero);
-  font-size: 1rem;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  color: var(--v2-yellow);
-  overflow: hidden;
-  flex-shrink: 0;
-  max-width: 0;
-  opacity: 0;
-  visibility: hidden;
-  transition:
-    opacity var(--v2-rail-motion-duration) var(--v2-rail-motion-ease),
-    max-width var(--v2-rail-motion-duration) var(--v2-rail-motion-ease),
-    visibility 0s linear var(--v2-rail-motion-duration);
-}
-
 .v2-brand-word {
   display: inline-flex;
   align-items: center;
-  padding: 0.58rem 1rem 0.48rem;
+  padding: 0;
+  border: none;
+  background: transparent;
+  box-shadow: none;
   font-family: var(--v2-font-hero);
-  font-size: clamp(0.95rem, 2.2vw, 1.2rem);
+  font-size: clamp(1.05rem, 2.1vw, 1.35rem);
   font-weight: 300;
-  letter-spacing: 0.12em;
+  letter-spacing: 0.14em;
   line-height: 1.15;
   text-transform: uppercase;
-  overflow: hidden;
+  overflow: visible;
   white-space: nowrap;
-  max-width: 16rem;
+  max-width: none;
   opacity: 1;
   visibility: visible;
-  transition:
-    opacity var(--v2-rail-motion-duration) var(--v2-rail-motion-ease),
-    max-width var(--v2-rail-motion-duration) var(--v2-rail-motion-ease),
-    padding var(--v2-rail-motion-duration) var(--v2-rail-motion-ease),
-    visibility 0s;
+}
+
+.v2-brand-mark {
+  display: none;
 }
 
 .v2-brand-word .brand-what {
@@ -208,7 +194,7 @@
   display: flex;
   flex-direction: column;
   gap: var(--v2-rail-stack-gap);
-  padding: var(--v2-rail-body-top-gap) 1.15rem 0.75rem;
+  padding: 1.05rem 1.15rem 0.75rem;
   overflow-y: auto;
   overflow-x: hidden;
 }
@@ -221,7 +207,7 @@
 /* Desktop: Help / Link / crosshair sit in the upper right corner of the map space. */
 .v2-map-corner-tools {
   position: absolute;
-  top: 0.75rem;
+  top: calc(var(--v2-page-brand-h) + 0.2rem);
   right: 1rem;
   z-index: 6;
   display: none;
@@ -757,18 +743,13 @@ body.v2-app button.v2-undo-btn.is-ready,
     visibility 0s;
 }
 
-/* Collapsed rail — icon-only Copilot-style */
-.v2-rail--left.is-collapsed .v2-rail-brand {
-  padding: 0.65rem 0.35rem 0.55rem;
-  overflow: visible;
-  border-bottom: none;
-}
-
+/* Collapsed rail — keep the page logo, show the expand control in the narrow rail */
 .v2-rail--left.is-collapsed .v2-rail-header {
   flex-flow: row nowrap;
   justify-content: center;
   align-items: center;
   gap: 0;
+  padding: 0.55rem 0.35rem 0.35rem;
 }
 
 .v2-rail--left.is-collapsed .v2-rail-logo-slot {
@@ -779,77 +760,12 @@ body.v2-app button.v2-undo-btn.is-ready,
   justify-content: center;
 }
 
-.v2-rail--left.is-collapsed .v2-brand {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  justify-content: center;
-  z-index: 1;
-  pointer-events: none;
-}
-
 .v2-rail--left.is-collapsed .v2-rail-toggle {
-  position: absolute;
-  inset: 0;
-  z-index: 2;
-  width: 100%;
-  height: 100%;
-  margin: 0;
-  flex-shrink: 0;
-  align-self: center;
-  opacity: 0;
-  visibility: hidden;
-  pointer-events: auto;
-  transition:
-    opacity var(--v2-rail-tip-duration) var(--v2-rail-tip-ease),
-    visibility 0s linear var(--v2-rail-tip-duration);
-}
-
-.v2-rail--left.is-collapsed .v2-rail-logo-slot:hover .v2-brand-mark,
-.v2-rail--left.is-collapsed .v2-rail-logo-slot:focus-within .v2-brand-mark {
-  opacity: 0;
-}
-
-.v2-rail--left.is-collapsed .v2-rail-logo-slot:hover .v2-rail-toggle,
-.v2-rail--left.is-collapsed .v2-rail-logo-slot:focus-within .v2-rail-toggle {
-  opacity: 1;
-  visibility: visible;
-  transition:
-    opacity var(--v2-rail-tip-duration) var(--v2-rail-tip-ease),
-    visibility 0s;
-}
-
-.v2-rail--left.is-collapsed .v2-rail-toggle:hover,
-.v2-rail--left.is-collapsed .v2-rail-toggle:focus-visible {
-  background: transparent;
-}
-
-.v2-rail--left.is-collapsed .v2-brand-word {
-  max-width: 0;
-  padding-left: 0;
-  padding-right: 0;
-  opacity: 0;
-  visibility: hidden;
-  transition:
-    opacity var(--v2-rail-motion-duration) var(--v2-rail-motion-ease),
-    max-width var(--v2-rail-motion-duration) var(--v2-rail-motion-ease),
-    padding var(--v2-rail-motion-duration) var(--v2-rail-motion-ease),
-    visibility 0s linear var(--v2-rail-motion-duration);
-}
-
-.v2-rail--left.is-collapsed .v2-brand-mark {
   width: 2.35rem;
   height: 2.35rem;
   margin: 0;
-  flex-shrink: 0;
-  border-radius: var(--v2-radius-pill);
-  max-width: 2.35rem;
   opacity: 1;
   visibility: visible;
-  transition:
-    opacity var(--v2-rail-tip-duration) var(--v2-rail-tip-ease),
-    max-width var(--v2-rail-motion-duration) var(--v2-rail-motion-ease),
-    visibility 0s;
 }
 
 .v2-rail--left.is-collapsed .v2-rail-body {

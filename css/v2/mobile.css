@@ -374,7 +374,29 @@
     );
   }
 
-  /* ── Fixed top bar: logo left, hamburger right ── */
+  /* ── Fixed top bar: unframed logo left, hamburger right ── */
+  .v2-page-brand.v2-rail-brand {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 70;
+    display: flex;
+    align-items: center;
+    width: 100%;
+    max-width: none;
+    min-height: var(--v2-mobile-header-h);
+    height: var(--v2-mobile-header-h);
+    padding:
+      calc(var(--v2-mobile-header-inset) + env(safe-area-inset-top, 0px))
+      var(--v2-mobile-header-inset)
+      calc(var(--v2-mobile-header-inset) - 1px);
+    border: none;
+    box-shadow: none !important;
+    background: transparent !important;
+    pointer-events: none;
+  }
+
   .v2-rail--left,
   .v2-rail--left.v2-neon-sweep-active {
     position: fixed;
@@ -385,7 +407,7 @@
     z-index: 70;
     width: 100%;
     max-width: none;
-    height: var(--v2-mobile-header-h);
+    height: 0;
     flex-direction: row;
     align-items: stretch;
     border: none;
@@ -394,9 +416,7 @@
     box-shadow: none !important;
     overflow: visible;
     background: transparent !important;
-    /* Clear strip: map shows through; hits pass except on controls. */
     pointer-events: none;
-    /* backdrop-filter on the rail traps position:fixed children in the header strip */
     backdrop-filter: none !important;
     -webkit-backdrop-filter: none !important;
   }
@@ -406,44 +426,23 @@
     display: none !important;
   }
 
-  .v2-rail-brand {
-    flex: 1 1 auto;
-    display: flex;
-    align-items: center;
-    min-width: 0;
-    max-width: 100%;
-    min-height: 0;
-    padding:
-      calc(var(--v2-mobile-header-inset) + env(safe-area-inset-top, 0px))
-      var(--v2-mobile-header-inset)
-      calc(var(--v2-mobile-header-inset) - 1px);
-    border-bottom: none;
-    box-shadow: none !important;
-    background: transparent !important;
-    backdrop-filter: none !important;
-    -webkit-backdrop-filter: none !important;
-    pointer-events: none;
+  .v2-rail-header {
+    display: none;
   }
 
-  .v2-rail--left .v2-brand,
-  .v2-rail--left .v2-brand-word,
-  .v2-rail--left .v2-mobile-menu-btn,
-  .v2-rail--left .v2-mobile-header-controls,
-  .v2-rail--left .v2-header-map-tools,
-  .v2-rail--left .v2-header-undo,
-  .v2-rail--left a,
-  .v2-rail--left button {
+  .v2-page-brand .v2-brand,
+  .v2-page-brand .v2-brand-word,
+  .v2-page-brand .v2-mobile-menu-btn,
+  .v2-page-brand .v2-mobile-header-controls,
+  .v2-page-brand .v2-header-map-tools,
+  .v2-page-brand .v2-header-undo,
+  .v2-page-brand a,
+  .v2-page-brand button {
     pointer-events: auto;
   }
 
-  .v2-rail-header,
-  .v2-rail-logo-slot {
-    width: 100%;
-    max-width: 100%;
-    min-width: 0;
-    justify-content: flex-start;
-    align-items: center;
-    gap: 0.5rem;
+  .v2-page-brand .v2-rail-toggle {
+    display: none;
   }
 
   .v2-mobile-header-controls {
@@ -581,28 +580,30 @@
     display: none;
   }
 
-  /* Logo frame and hamburger frame share one height so the header reads as one pair. */
-  .v2-rail--left .v2-brand-word {
+  .v2-page-brand .v2-brand-word {
     display: inline-flex;
     box-sizing: border-box;
-    height: var(--v2-mobile-header-control);
+    height: auto;
     max-width: min(15rem, 68vw);
     opacity: 1;
     visibility: visible;
-    padding: 0 0.85rem;
-    font-size: clamp(0.84rem, 3.8vw, 1rem);
-    letter-spacing: 0.11em;
+    padding: 0;
+    border: none;
+    background: transparent;
+    box-shadow: none;
+    font-size: clamp(0.92rem, 4vw, 1.08rem);
+    letter-spacing: 0.12em;
     /* Stay legible when constellation rides up under the clear header. */
     text-shadow:
       0 1px 10px rgba(0, 0, 0, 0.9),
       0 0 14px rgba(0, 0, 0, 0.55);
   }
 
-  .v2-rail--left .v2-brand-mark {
+  .v2-page-brand .v2-brand-mark {
     display: none;
   }
 
-  .v2-rail--left .v2-brand {
+  .v2-page-brand .v2-brand {
     justify-content: flex-start;
     flex: 0 1 auto;
     min-width: 0;
@@ -675,15 +676,15 @@
     top: 5px;
   }
 
-  .v2-rail--left.is-mobile-menu-open .v2-mobile-menu-icon {
+  body.v2-mobile-menu-open .v2-mobile-menu-icon {
     background: transparent;
   }
 
-  .v2-rail--left.is-mobile-menu-open .v2-mobile-menu-icon::before {
+  body.v2-mobile-menu-open .v2-mobile-menu-icon::before {
     transform: translateY(5px) rotate(45deg);
   }
 
-  .v2-rail--left.is-mobile-menu-open .v2-mobile-menu-icon::after {
+  body.v2-mobile-menu-open .v2-mobile-menu-icon::after {
     transform: translateY(-5px) rotate(-45deg);
   }
 
@@ -1414,7 +1415,7 @@
     z-index: 40;
   }
 
-  body.is-mobile-keyboard-open .v2-rail-brand {
+  body.is-mobile-keyboard-open .v2-page-brand {
     pointer-events: none;
   }
 

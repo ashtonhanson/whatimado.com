@@ -13,7 +13,7 @@ function applyNavRailCollapsed(collapsed) {
     toggle.setAttribute("aria-label", collapsed ? "Expand sidebar" : "Collapse sidebar");
   }
 
-  const logoTip = rail.querySelector(".v2-rail-logo-slot .v2-rail-tip");
+  const logoTip = document.querySelector(".v2-rail-logo-slot .v2-rail-tip");
   if (logoTip) {
     logoTip.textContent = collapsed ? "Open Sidebar" : "";
   }

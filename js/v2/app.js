@@ -1,7 +1,7 @@
 import { initBrand } from "./config.js";
 import { initChatFlow } from "./ui/chat-flow.js?v=20261231-map1";
 import { initNeonShine } from "./neon-shine.js";
-import { initNavRailToggle } from "./rail-toggle.js";
+import { initNavRailToggle } from "./rail-toggle.js?v=20261231-logo1";
 import { initMobileNav } from "./mobile-nav.js";
 import { initAccountSheet } from "./ui/account-sheet.js";
 import { initAccountMenu } from "./ui/account-menu.js";

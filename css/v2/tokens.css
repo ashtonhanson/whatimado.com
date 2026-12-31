@@ -1,7 +1,7 @@
 :root {
   /* ── Brand: color ── see docs/v2-brand-system.md (sky blue replaces teal) */
-  --v2-bg: #060910;
-  --v2-bg-gradient: radial-gradient(ellipse 120% 80% at 50% 20%, #0f2438 0%, #060910 55%, #04060c 100%);
+  --v2-bg: #04080c;
+  --v2-bg-gradient: radial-gradient(ellipse 120% 80% at 50% 18%, #0a2c34 0%, #04080c 55%, #020508 100%);
   --v2-sky: #6eb9e8;
   --v2-sky-dim: #3a7aa3;
   --v2-sky-glow: 0 0 24px rgba(110, 185, 232, 0.38);
@@ -60,6 +60,7 @@
   --v2-rail-w: clamp(16rem, 20vw, 19rem);
   --v2-rail-w-collapsed: 4.35rem;
   --v2-rail-inset: clamp(1rem, 2.5vw, 1.5rem);
+  --v2-page-brand-h: 3.15rem;
   --v2-rail-gap: 0.65rem;
   --v2-rail-bg: var(--v2-glass-bg);
   --v2-rail-motion-duration: 0.38s;
@@ -100,7 +101,7 @@
   /* Landing only: extra room between the You label and the Path Finder title. */
   --v2-hero-you-clear: clamp(0.75rem, 1.8vh, 1.25rem);
   --v2-map-band-offset-top: clamp(0.4rem, 1vh, 0.7rem);
-  --v2-map-graph-top-pad: clamp(0.85rem, 2.2vh, 1.35rem);
+  --v2-map-graph-top-pad: calc(var(--v2-page-brand-h) + 0.35rem);
   /* Full main column — global pan surface; graph SVG stays in upper band */
   --v2-map-band-h: 100%;
   --v2-map-svg-h: calc(

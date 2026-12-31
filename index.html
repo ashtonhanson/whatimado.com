@@ -52,66 +52,60 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Montserrat:wght@300;400;500&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/css/v2/tokens.css?v=20261228-read1" />
-  <link rel="stylesheet" href="/css/v2/glass.css?v=20261201-kicker-group11" />
+  <link rel="stylesheet" href="/css/v2/tokens.css?v=20261231-logo1" />
+  <link rel="stylesheet" href="/css/v2/glass.css?v=20261231-logo1" />
   <link rel="stylesheet" href="/css/v2/ambient-orbs.css?v=20261201-kicker-group11" />
   <link rel="stylesheet" href="/css/v2/text-box.css" />
   <link rel="stylesheet" href="/css/v2/shell.css?v=20261201-kicker-group11" />
-  <link rel="stylesheet" href="/css/v2/sidebar.css?v=20261201-kicker-group11" />
+  <link rel="stylesheet" href="/css/v2/sidebar.css?v=20261231-logo1" />
   <link rel="stylesheet" href="/css/v2/resources.css?v=20261201-kicker-group11" />
   <link rel="stylesheet" href="/css/v2/map-canvas.css?v=20261228-read1" />
   <link rel="stylesheet" href="/css/v2/frame.css?v=20261230-edit1" />
   <link rel="stylesheet" href="/css/v2/chat.css?v=20261222-goal1" />
   <link rel="stylesheet" href="/css/v2/drafts.css?v=20261201-kicker-group11" />
-  <link rel="stylesheet" href="/css/v2/neon-frames.css?v=20261201-kicker-group11" />
+  <link rel="stylesheet" href="/css/v2/neon-frames.css?v=20261231-logo1" />
   <link rel="stylesheet" href="/css/v2/pages.css?v=20261201-kicker-group11" />
-  <link rel="stylesheet" href="/css/v2/mobile.css?v=20261230-smooth3" />
+  <link rel="stylesheet" href="/css/v2/mobile.css?v=20261231-logo1" />
 </head>
 <body class="v2-app" data-phase="open">
+  <header class="v2-page-brand v2-rail-brand">
+    <a class="v2-brand" href="/" aria-label="whatimado home">
+      <span class="v2-brand-word">
+        <span class="brand-what">WHAT</span><span class="brand-ima">IMA</span><span class="brand-do">DO</span>
+      </span>
+      <span class="v2-brand-mark" aria-hidden="true">W</span>
+    </a>
+    <div class="v2-mobile-header-controls">
+      <div class="v2-header-map-tools" id="header-map-tools" hidden aria-hidden="true"></div>
+      <button
+        type="button"
+        class="v2-header-undo"
+        id="mobile-header-undo"
+        data-mission-undo="1"
+        disabled
+        aria-disabled="true"
+        aria-label="Undo last path change"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14H4V9l1.5 1.5C7.8 8.2 10.2 7 13 7c4.4 0 8 3.6 8 8s-3.6 8-8 8c-2.8 0-5.3-1.4-6.8-3.5"></path></svg>
+      </button>
+      <button
+        type="button"
+        class="v2-mobile-menu-btn"
+        id="mobile-menu-toggle"
+        aria-label="Open menu"
+        aria-expanded="false"
+        aria-controls="nav-rail-body"
+      >
+        <span class="v2-mobile-menu-icon" aria-hidden="true"></span>
+      </button>
+    </div>
+    <button type="button" class="v2-rail-toggle" id="nav-rail-toggle" aria-label="Collapse sidebar" aria-expanded="true" aria-controls="nav-rail">
+      <svg class="v2-rail-toggle-icon v2-rail-toggle-icon--collapse" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"></rect><path d="M9 4v16" stroke="currentColor" stroke-width="1.6"></path></svg>
+      <svg class="v2-rail-toggle-icon v2-rail-toggle-icon--expand" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"></rect><path d="M9 4v16M13 8h5M13 12h5M13 16h5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"></path></svg>
+    </button>
+  </header>
   <div class="v2-shell">
     <aside class="v2-rail v2-rail--left" id="nav-rail" aria-label="Navigation">
-      <div class="v2-rail-brand">
-        <div class="v2-rail-header">
-          <div class="v2-rail-logo-slot">
-            <a class="v2-brand" href="/" aria-label="whatimado home">
-              <span class="v2-brand-word v2-text-box v2-text-box--chrome">
-                <span class="brand-what">WHAT</span><span class="brand-ima">IMA</span><span class="brand-do">DO</span>
-              </span>
-              <span class="v2-brand-mark v2-text-box v2-text-box--chrome" aria-hidden="true">W</span>
-            </a>
-            <div class="v2-mobile-header-controls">
-              <div class="v2-header-map-tools" id="header-map-tools" hidden aria-hidden="true"></div>
-              <button
-                type="button"
-                class="v2-header-undo"
-                id="mobile-header-undo"
-                data-mission-undo="1"
-                disabled
-                aria-disabled="true"
-                aria-label="Undo last path change"
-              >
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14H4V9l1.5 1.5C7.8 8.2 10.2 7 13 7c4.4 0 8 3.6 8 8s-3.6 8-8 8c-2.8 0-5.3-1.4-6.8-3.5"></path></svg>
-              </button>
-              <button
-                type="button"
-                class="v2-mobile-menu-btn"
-                id="mobile-menu-toggle"
-                aria-label="Open menu"
-                aria-expanded="false"
-                aria-controls="nav-rail-body"
-              >
-                <span class="v2-mobile-menu-icon" aria-hidden="true"></span>
-              </button>
-            </div>
-            <button type="button" class="v2-rail-toggle" id="nav-rail-toggle" aria-label="Collapse sidebar" aria-expanded="true" aria-controls="nav-rail">
-              <svg class="v2-rail-toggle-icon v2-rail-toggle-icon--collapse" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"></rect><path d="M9 4v16" stroke="currentColor" stroke-width="1.6"></path></svg>
-              <svg class="v2-rail-toggle-icon v2-rail-toggle-icon--expand" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"></rect><path d="M9 4v16M13 8h5M13 12h5M13 16h5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"></path></svg>
-            </button>
-            <span class="v2-rail-tip v2-text-box v2-text-box--response" role="tooltip">Open Sidebar</span>
-          </div>
-        </div>
-      </div>
-
       <div class="v2-rail-body" id="nav-rail-body">
         <button type="button" class="v2-menu-close" id="mobile-menu-close" aria-label="Close menu">×</button>
         <div class="v2-rail-map-tools" id="rail-map-tools" hidden aria-hidden="true"></div>
@@ -496,6 +490,6 @@
     <form method="dialog"><button type="submit" class="v2-account__close">Close</button></form>
   </dialog>
 
-  <script type="module" src="/js/v2/app.js?v=20261231-map1"></script>
+  <script type="module" src="/js/v2/app.js?v=20261231-logo1"></script>
 </body>
 </html>
