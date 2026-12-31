@@ -1,6 +1,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { buildClarifyingPrompt, lacksBasicResources, shouldAdvancePastClarifying } from "./clarifying.js";
+import {
+  buildClarifyingPrompt,
+  clarifyingFollowupFallback,
+  clarifyingToIntakeBridge,
+  isClarifyingCorrection,
+  lacksBasicResources,
+  shouldAdvancePastClarifying
+} from "./clarifying.js";
 
 const HOMELESS_DESIGNER = "I'm homeless and looking for a job. I know how to do graphic design and illustration.";
 
@@ -33,4 +40,32 @@ test("a later yes means the restatement was right", () => {
 test("the user can ask to move on after the first question", () => {
   assert.equal(shouldAdvancePastClarifying("that's all, let's continue", 1), true);
   assert.equal(shouldAdvancePastClarifying("move on", 0), false);
+});
+
+test("a correction keeps the listening turn open instead of jumping to intake", () => {
+  assert.equal(isClarifyingCorrection("i meant landscaping type of stuff"), true);
+  assert.equal(shouldAdvancePastClarifying("i meant landscaping type of stuff", 3), false);
+  assert.equal(shouldAdvancePastClarifying("yard work I guess", 3), true);
+});
+
+test("the intake bridge reflects the last reply and the hard situation", () => {
+  const bridge = clarifyingToIntakeBridge("yard work I guess", "im homeless I need some help");
+  assert.match(bridge, /yard work I guess/);
+  assert.match(bridge, /realistic|practical detail/);
+});
+
+test("clarifying prompts ask the advisor to listen before the next question", () => {
+  assert.match(buildClarifyingPrompt("im homeless I need some help"), /LISTEN FIRST/);
+  assert.match(buildClarifyingPrompt("im homeless I need some help"), /acknowledge the hard part/);
+  assert.match(
+    buildClarifyingPrompt("im homeless I need some help", { turn: 2, transcript: "User: i meant landscaping type of stuff" }),
+    /accept the correction/
+  );
+});
+
+test("a later fallback acknowledges a correction instead of jumping topics", () => {
+  const reply = clarifyingFollowupFallback("i meant landscaping type of stuff", "im homeless I need some help");
+  assert.match(reply, /correcting me/);
+  assert.match(reply, /realistic|where you are/);
+  assert.doesNotMatch(reply, /government photo ID|ZIP|where do you live/i);
 });

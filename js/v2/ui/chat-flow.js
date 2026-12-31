@@ -1,6 +1,6 @@
 import { PHASE, applyPhaseToDom } from "../phases.js?v=20261114-map-tools-titles";
 import { graphStore, loadAdvisorPaths, restorePossibilityMap, selectGraphNode, setExtraExploreOptions, setSpineAlternatePaths, showRoadmapBranch } from "../graph-store.js";
-import { callAdvisor, buildExplorationPrompt } from "../advisor.js";
+import { callAdvisor, buildExplorationPrompt } from "../advisor.js?v=20261230-listen2";
 import {
   appendMessage,
   continuationThread,
@@ -43,7 +43,7 @@ import { readSession } from "../state/guest-account.js";
 import { closeActivePageIfOpen } from "./pages.js";
 import { journeyHasActiveWork, newMapConfirmMessage } from "./journey-work.js";
 import { confirmStartNewMap } from "./new-map-dialog.js";
-import { createIntakeController } from "../intake/session.js?v=20261230-edit1";
+import { createIntakeController } from "../intake/session.js?v=20261230-listen2";
 import { captureIntakeCheckpoint, checkpointForUserMessage, restoreIntakeCheckpoint } from "../intake/edit-rewind.js?v=20261230-edit1";
 import { hideIntakeChips } from "../components/profile-chips.js";
 import { createPathMapController } from "../map/session.js?v=20261228-read1";

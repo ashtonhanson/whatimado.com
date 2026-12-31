@@ -1,11 +1,11 @@
 import { appStore, touchJourney } from "../state/store.js";
 import { setUserProfileField } from "../state/user-profile.js";
 import { emptyLocationDraft, hasUsableLocation, isLocationSkip, locationFromDraft } from "../state/location.js";
-import { callAdvisor } from "../advisor.js";
+import { callAdvisor } from "../advisor.js?v=20261230-listen2";
 import { appendMessage, rememberAdvisorMessage, scrollFrameChildIntoView } from "../ui.js?v=20261228-read1";
 import { hideIntakeChips, renderIntakeChips } from "../components/profile-chips.js";
 import { PATH_MODE, parsePathMode, pathModeLabel } from "./path-mode.js";
-import { buildClarifyingPrompt, clarifyingFallback, isFounderOrProjectPrompt, shouldAdvancePastClarifying } from "./clarifying.js";
+import { buildClarifyingPrompt, clarifyingFallback, clarifyingFollowupFallback, clarifyingToIntakeBridge, isFounderOrProjectPrompt, shouldAdvancePastClarifying } from "./clarifying.js?v=20261230-listen2";
 import {
   INTAKE_STEP,
   getChipStep,
@@ -224,11 +224,12 @@ export function createIntakeController(ui) {
     if (value !== "needs") return;
     if (field === "idStatus") {
       pushAdvisor(
-        "Good to know — getting ID sorted goes in the roadmap as its own step, with the local office and what to bring. Everything else still moves forward while that's in motion."
+        "Thanks for telling me. Getting ID sorted can sit in the roadmap as its own step, with the local office and what to bring. Everything else can still move forward while that's in motion."
       );
     } else if (field === "housingStatus") {
       pushAdvisor(
-        "Thanks for telling me. I'll put somewhere stable near the front of the plan and keep the rest of your options open alongside it.");
+        "Thanks for telling me. I know that makes everything heavier. I'll put somewhere stable near the front of the plan and keep the rest of your options open alongside it."
+      );
     }
   }
 
@@ -293,11 +294,7 @@ export function createIntakeController(ui) {
     } catch {
       typingEl?.remove();
       appStore.journey.clarifyingQuestionsAsked = turn;
-      pushAdvisor(
-        turn >= 2
-          ? "I want to be sure I heard you. Did I miss something about what you can already do?"
-          : clarifyingFallback(userText)
-      );
+      pushAdvisor(turn >= 2 ? clarifyingFollowupFallback(lastUserText(), firstUserText()) : clarifyingFallback(userText));
     } finally {
       setComposerEnabled(true);
     }
@@ -323,6 +320,14 @@ export function createIntakeController(ui) {
     }, 40);
   }
 
+  function lastUserText() {
+    const msgs = appStore.journey.messages;
+    for (let i = msgs.length - 1; i >= 0; i -= 1) {
+      if (msgs[i].role === "user") return msgs[i].content;
+    }
+    return "";
+  }
+
   function beginChipIntake() {
     recordStabilityContext();
     const step = nextChipStep(appStore.profile, chipCtx());
@@ -330,6 +335,7 @@ export function createIntakeController(ui) {
       void continueAfterChips();
       return;
     }
+    pushAdvisor(clarifyingToIntakeBridge(lastUserText(), firstUserText()));
     askChipStep(step);
   }
 
@@ -434,7 +440,9 @@ export function createIntakeController(ui) {
       }
       const result = applyLocationAnswer(step, trimmed, appStore.locationDraft);
       if (!result.ok) {
-        pushAdvisor(`I still need a place name for that.\n\n${locationPrompt(step, appStore.locationDraft)}`);
+        pushAdvisor(
+          `I want to get the place right so local help actually matches where you are.\n\n${locationPrompt(step, appStore.locationDraft)}`
+        );
         return true;
       }
       appStore.locationDraft = result.draft;
@@ -462,9 +470,9 @@ export function createIntakeController(ui) {
       const parsed = parseChipAnswer(step, trimmed);
       if (!parsed.value || looksLikeBarePlaceReply(trimmed)) {
         const hint = looksLikeBarePlaceReply(trimmed)
-          ? "That sounded like a place, not this question. "
-          : "";
-        pushAdvisor(`${hint}Pick one of the options below, or say it in your own words.`);
+          ? "I hear you — that sounded like a place, and we can get to where you are in a minute. "
+          : "I want to make sure I follow what you meant. ";
+        pushAdvisor(`${hint}For this question, pick one of the options below, or say it in your own words.`);
         showChipsForStep(step);
         return true;
       }

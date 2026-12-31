@@ -45,9 +45,19 @@ const RESOURCE_REALITY =
   "If a skill needs gear (design, illustration, coding, editing), ask what they can reach today, like a phone, a library or workforce center computer, " +
   "or a shelter program, or what they could show of their past work.\n";
 
+/** A correction, hedge, or change of subject should keep the listening turn open. */
+export function isClarifyingCorrection(text) {
+  const reply = String(text || "").trim();
+  if (!reply) return false;
+  return /\b(i meant|i mean|actually|wait|no[,.]|not (?:that|quite|really)|rather|instead|you misunderstood|that'?s not|thats not|i was (?:talking|saying)|more like|kind of stuff|type of stuff)\b/i.test(
+    reply
+  );
+}
+
 /**
  * Stay in the ability conversation long enough to catch a misunderstanding.
  * The first reply is never enough. A later "yes" can mean the restatement was right.
+ * A correction never ends the listening turn by itself.
  * @param {string} text
  * @param {number} questionsAsked
  */
@@ -58,11 +68,30 @@ export function shouldAdvancePastClarifying(text, questionsAsked) {
   if (/\b(move on|that'?s all|let'?s continue|lets continue|go ahead|i'?m ready|im ready|that'?s enough|skip ahead)\b/i.test(reply)) {
     return true;
   }
+  if (isClarifyingCorrection(reply) && asked < 6) return false;
   if (asked >= 3) return true;
   if (asked >= 2 && /^(yes|yep|yeah|correct|right|exactly|that'?s right|thats right|you got it|sounds right)\b/i.test(reply)) {
     return true;
   }
   return false;
+}
+
+/**
+ * Human lead-in before the first structured question, so the chat does not snap into a checklist.
+ * @param {string} lastUserText
+ * @param {string} firstUserText
+ */
+export function clarifyingToIntakeBridge(lastUserText, firstUserText = "") {
+  const last = String(lastUserText || "").trim();
+  const opening = String(firstUserText || "").trim();
+  const hardship = mentionsStability(opening) || mentionsStability(last) || lacksBasicResources(opening);
+  const heard = last
+    ? `I heard you: ${last.replace(/\s+/g, " ").slice(0, 140)}${last.length > 140 ? "…" : ""}.`
+    : "Thanks for walking me through that.";
+  if (hardship) {
+    return `${heard} That helps me keep the plan realistic. Before we map options, I need one practical detail that changes which local help we can actually use.`;
+  }
+  return `${heard} That gives me a clearer picture. Before we map options, one practical detail will help the next steps fit your situation.`;
 }
 
 /**
@@ -74,8 +103,13 @@ export function buildClarifyingPrompt(userText, options = {}) {
   const pathNote = " They will get flexible options at every step, so do not ask them to choose a direct or flexible path.";
   const turn = Number(options.turn) || 1;
   const transcript = String(options.transcript || "").trim().slice(0, 2500);
+  const listen =
+    "LISTEN FIRST: Start with one or two short sentences that show you heard their latest words, including hesitation, hardship, or a correction. Use their wording when you can. Do not skip straight to a new topic.\n" +
+    "If they corrected you, accept the correction before asking anything else.\n" +
+    "If they sound unsure, tired, or in a hard spot, name that gently without drama or pity.\n" +
+    "Then ask exactly ONE short question that follows from what they just said.\n";
   const offScript =
-    "If they answer a different question, refuse, joke, or go off topic, acknowledge what they actually said in one short sentence and ask the needed question again. Do not treat an unrelated reply as the answer.\n";
+    "If they answer a different question, refuse, joke, correct you, or go off topic, acknowledge what they actually said, show that you understand why they said it, and gently bring the same thread back. Do not treat an unrelated reply as the answer, and do not jump to ID, housing paperwork, or location.\n";
   const knownFacts =
     "KNOWN FACTS: Treat everything in their opening message as already known — job, business idea, assets, vehicle, constraints, skills. " +
     "Never re-ask a fact they already stated. Dig deeper on what they said (e.g. if they have a van, ask if it is big enough and reliable — do not ask whether they have transport). " +
@@ -90,8 +124,10 @@ export function buildClarifyingPrompt(userText, options = {}) {
       "PRIVACY: Do not collect or repeat medical, substance-use, or mental-health details.\n" +
       knownFacts +
       resources +
+      listen +
       offScript +
-      "Restate in one sentence what you think they can already do or enjoy.\n" +
+      "If their latest message corrects you, accept the correction in their words before you restate anything.\n" +
+      "Restate in one sentence what you think they can already do or enjoy, using their latest wording.\n" +
       "Then ask exactly ONE short question to check whether you misunderstood. Invite them to correct you.\n" +
       "Do not list career options. Do not ask about ID, housing, transport, children, or where they live unless they raised a gap. Plain text only.\n\n" +
       `Conversation:\n${transcript || `User: ${safe}`}${pathNote}`
@@ -102,6 +138,7 @@ export function buildClarifyingPrompt(userText, options = {}) {
     return (
       "You are whatimado, a practical advisor helping someone grow a product or site — not a personal job hunt.\n" +
       knownFacts +
+      listen +
       offScript +
       "Ask ONE short follow-up about stage: still testing, first real users, a partner pilot, or funding.\n" +
       "Reference something specific they said. Plain text only. Do not ask where they live.\n\n" +
@@ -114,8 +151,9 @@ export function buildClarifyingPrompt(userText, options = {}) {
       "You are whatimado, an empathetic career/life planning peer. This person may be rebuilding basics before job boards.\n" +
       knownFacts +
       resources +
+      listen +
       offScript +
-      "Ask ONE short question that builds on what they already said — a skill, schedule, asset, or what feels workable.\n" +
+      "First acknowledge the hard part of what they said, then ask ONE short question that builds on a skill, schedule, asset, or what feels workable.\n" +
       "Do not re-ask vehicle, ID, housing, or children if they already covered it. Do not ask about medical, substance-use, or mental-health history. Plain text only.\n\n" +
       `User: ${safe}${pathNote}`
     );
@@ -126,6 +164,7 @@ export function buildClarifyingPrompt(userText, options = {}) {
     "PRIVACY: Do not collect or repeat medical, substance-use, or mental-health details.\n" +
     knownFacts +
     resources +
+    listen +
     offScript +
     "Ask exactly ONE short clarifying question that builds on something specific they already said.\n" +
     "Leave room for them to correct a misunderstanding. Do not rush them toward a plan.\n" +
@@ -139,7 +178,27 @@ export function clarifyingFallback(userText) {
     return "Where is the project at right now — still testing, first users, a partner pilot, or looking for funding?";
   }
   if (mentionsStability(userText)) {
-    return "What's one practical thing already going well that we should protect while the basics get stable?";
+    return "I'm glad you reached out. We can take this one step at a time. What's one practical thing already going well that we should protect while the basics get stable?";
   }
-  return "What's one thing you're already good at — or used to enjoy — that we should not ignore?";
+  return "I'm glad you reached out. What's one thing you're already good at — or used to enjoy — that we should not ignore?";
+}
+
+/**
+ * Fallback when a later clarifying turn cannot reach the model.
+ * Stay with the last reply instead of jumping to a checklist question.
+ * @param {string} lastUserText
+ * @param {string} [firstUserText]
+ */
+export function clarifyingFollowupFallback(lastUserText, firstUserText = "") {
+  const last = String(lastUserText || "").trim();
+  const hardship = mentionsStability(firstUserText) || mentionsStability(last) || lacksBasicResources(firstUserText);
+  if (isClarifyingCorrection(last)) {
+    return hardship
+      ? "Thanks for correcting me. I want to stay with what you actually meant, and keep this realistic for where you are. What kind of work did you have in mind?"
+      : "Thanks for correcting me. I want to stay with what you actually meant. What kind of work did you have in mind?";
+  }
+  if (hardship) {
+    return "I'm still with you. I want to be sure I heard the last part. Did I miss something about what you can already do?";
+  }
+  return "Thanks for saying that. I want to be sure I heard you. Did I miss something about what you can already do?";
 }
