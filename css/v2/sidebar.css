@@ -111,16 +111,18 @@
   height: 2rem;
   padding: 0;
   border: none;
-  border-radius: var(--v2-btn-radius);
+  border-radius: 0;
   background: transparent;
   color: var(--v2-text-muted);
   cursor: pointer;
-  transition: background 0.15s ease, color 0.15s ease;
+  transition: color 0.15s ease, text-shadow 0.15s ease, filter 0.15s ease;
 }
 
-.v2-rail-toggle:hover {
-  background: rgba(110, 185, 232, 0.08);
-  color: var(--v2-text);
+.v2-rail-toggle:hover,
+.v2-rail-toggle:focus-visible {
+  background: transparent;
+  color: var(--v2-neon-sky);
+  filter: drop-shadow(0 0 8px rgba(143, 208, 255, 0.7));
 }
 
 .v2-rail-toggle-icon {
@@ -392,6 +394,14 @@ body.v2-app button.v2-undo-btn.is-ready,
   box-shadow: none;
 }
 
+body.v2-app button.v2-undo-btn:not(:disabled):hover,
+.v2-undo-btn:not(:disabled):hover,
+body.v2-app button.v2-undo-btn:not(:disabled):focus-visible,
+.v2-undo-btn:not(:disabled):focus-visible {
+  color: var(--v2-text);
+  text-shadow: 0 0 12px rgba(143, 208, 255, 0.62);
+}
+
 .v2-undo-btn svg {
   width: 16px;
   height: 16px;
@@ -436,7 +446,9 @@ body.v2-app button.v2-undo-btn.is-ready,
   text-align: left;
   text-decoration: none;
   cursor: pointer;
-  transition: background 0.15s, color 0.15s;
+  border-radius: 0;
+  box-shadow: none;
+  transition: color 0.15s, text-shadow 0.15s, filter 0.15s;
   line-height: 1.35;
   box-sizing: border-box;
 }
@@ -474,30 +486,46 @@ body.v2-app button.v2-undo-btn.is-ready,
   flex-shrink: 0;
 }
 
-.v2-nav-btn:hover {
-  background: rgba(110, 185, 232, 0.06);
+.v2-nav-btn:hover,
+.v2-nav-btn:focus-visible {
+  background: transparent;
   color: var(--v2-text);
+  text-shadow: 0 0 12px rgba(143, 208, 255, 0.62);
+}
+
+.v2-nav-btn:hover svg,
+.v2-nav-btn:focus-visible svg,
+.v2-nav-btn.is-active svg {
+  filter: drop-shadow(0 0 6px rgba(143, 208, 255, 0.7));
 }
 
 .v2-nav-btn.is-active {
-  background: rgba(110, 185, 232, 0.12);
-  color: var(--v2-teal);
-  box-shadow: inset 0 0 0 1px rgba(110, 185, 232, 0.22);
+  background: transparent;
+  color: var(--v2-neon-sky);
+  box-shadow: none;
+  text-shadow: 0 0 14px rgba(143, 208, 255, 0.78);
 }
 
 .v2-nav-btn.is-active .v2-nav-meta {
-  color: rgba(110, 185, 232, 0.65);
+  color: rgba(143, 208, 255, 0.78);
+  text-shadow: 0 0 10px rgba(143, 208, 255, 0.45);
 }
 
 .v2-nav-btn--new-map {
   color: rgba(245, 213, 71, 0.92);
-  box-shadow: inset 0 0 0 1px rgba(245, 213, 71, 0.18);
+  box-shadow: none;
 }
 
 .v2-nav-btn--new-map:hover,
 .v2-nav-btn--new-map:focus-visible {
-  background: rgba(245, 213, 71, 0.08);
-  color: var(--v2-yellow);
+  background: transparent;
+  color: var(--v2-yellow-bright);
+  text-shadow: 0 0 14px rgba(245, 213, 71, 0.78);
+}
+
+.v2-nav-btn--new-map:hover svg,
+.v2-nav-btn--new-map:focus-visible svg {
+  filter: drop-shadow(0 0 6px rgba(245, 213, 71, 0.75));
 }
 
 .v2-nav-btn:disabled {
@@ -508,6 +536,11 @@ body.v2-app button.v2-undo-btn.is-ready,
 .v2-nav-btn:disabled:hover {
   background: transparent;
   color: var(--v2-text-muted);
+  text-shadow: none;
+}
+
+.v2-nav-btn:disabled:hover svg {
+  filter: none;
 }
 
 .v2-roadmaps-list {
@@ -547,7 +580,9 @@ body.v2-app button.v2-undo-btn.is-ready,
   text-align: left;
   cursor: pointer;
   box-sizing: border-box;
-  transition: background 0.15s, color 0.15s;
+  border-radius: 0;
+  box-shadow: none;
+  transition: color 0.15s, text-shadow 0.15s;
 }
 
 .v2-roadmaps-item__delete {
@@ -556,31 +591,35 @@ body.v2-app button.v2-undo-btn.is-ready,
   margin-right: 0.25rem;
   padding: 0.3rem 0.5rem;
   border: none;
-  border-radius: 0.35rem;
+  border-radius: 0;
   background: transparent;
   color: var(--v2-text-muted);
   font: inherit;
   font-size: 0.68rem;
   letter-spacing: 0.02em;
   cursor: pointer;
-  transition: background 0.15s, color 0.15s;
+  box-shadow: none;
+  transition: color 0.15s, text-shadow 0.15s;
 }
 
 .v2-roadmaps-item__delete:hover,
 .v2-roadmaps-item__delete:focus-visible {
-  background: rgba(232, 90, 90, 0.12);
+  background: transparent;
   color: #e85a5a;
+  text-shadow: 0 0 10px rgba(232, 90, 90, 0.7);
 }
 
 .v2-roadmaps-item:hover,
 .v2-roadmaps-item:focus-visible {
-  background: rgba(110, 185, 232, 0.06);
+  background: transparent;
   color: var(--v2-text);
+  text-shadow: 0 0 12px rgba(143, 208, 255, 0.62);
 }
 
 .v2-roadmaps-item.is-current {
-  color: var(--v2-teal);
+  color: var(--v2-neon-sky);
   cursor: default;
+  text-shadow: 0 0 12px rgba(143, 208, 255, 0.7);
 }
 
 .v2-roadmaps-item__title {
@@ -618,9 +657,9 @@ body.v2-app button.v2-undo-btn.is-ready,
 
 .v2-active-path {
   margin: 0;
-  padding: 0.65rem 0.75rem;
-  border: var(--v2-rail-dotted-border);
-  border-radius: var(--v2-btn-radius);
+  padding: 0.15rem 0.15rem 0.1rem;
+  border: none;
+  border-radius: 0;
   background: transparent;
   box-shadow: none;
   font-size: 0.74rem;
@@ -676,20 +715,32 @@ body.v2-app button.v2-undo-btn.is-ready,
   gap: 0.65rem;
   width: 100%;
   max-width: 100%;
-  padding: 0.65rem 0.85rem;
-  border: 1px solid rgba(110, 185, 232, 0.14);
-  background: rgba(4, 12, 14, 0.72);
+  padding: 0.35rem 0.15rem;
+  border: none;
+  border-radius: 0;
+  background: transparent;
   color: inherit;
   font: inherit;
   text-align: left;
   cursor: pointer;
-  transition: border-color 0.15s, background 0.15s;
+  box-shadow: none;
+  transition: color 0.15s, text-shadow 0.15s, filter 0.15s;
   box-sizing: border-box;
 }
 
-.v2-profile:hover {
-  border-color: rgba(110, 185, 232, 0.35);
-  background: rgba(4, 12, 14, 0.92);
+.v2-profile:hover,
+.v2-profile:focus-visible,
+.v2-profile.is-menu-open {
+  border: none;
+  background: transparent;
+  color: var(--v2-text);
+  text-shadow: 0 0 12px rgba(143, 208, 255, 0.62);
+}
+
+.v2-profile:hover .v2-profile-avatar,
+.v2-profile:focus-visible .v2-profile-avatar,
+.v2-profile.is-menu-open .v2-profile-avatar {
+  filter: drop-shadow(0 0 8px rgba(143, 208, 255, 0.55));
 }
 
 .v2-profile-avatar {
@@ -835,7 +886,7 @@ body.v2-app button.v2-undo-btn.is-ready,
   margin: 0;
   gap: 0;
   line-height: 0;
-  border-radius: var(--v2-radius-pill);
+  border-radius: 0;
 }
 
 .v2-rail--left.is-collapsed .v2-nav-btn svg {
@@ -846,9 +897,13 @@ body.v2-app button.v2-undo-btn.is-ready,
 }
 
 .v2-rail--left.is-collapsed .v2-nav-btn.is-active {
-  background: rgba(110, 185, 232, 0.08);
-  box-shadow: inset 0 0 0 1.5px rgba(232, 244, 242, 0.82);
-  color: var(--v2-text);
+  background: transparent;
+  box-shadow: none;
+  color: var(--v2-neon-sky);
+}
+
+.v2-rail--left.is-collapsed .v2-nav-btn.is-active svg {
+  filter: drop-shadow(0 0 8px rgba(143, 208, 255, 0.85));
 }
 
 .v2-rail--left.is-collapsed .v2-rail-foot {
@@ -980,8 +1035,8 @@ body.v2-app button.v2-undo-btn.is-ready,
 }
 
 .v2-profile.is-menu-open {
-  border-color: rgba(110, 185, 232, 0.4);
-  background: rgba(4, 12, 14, 0.95);
+  border: none;
+  background: transparent;
 }
 
 .v2-profile.is-menu-open .v2-profile-chevron {
