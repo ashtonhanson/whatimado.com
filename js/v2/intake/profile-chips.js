@@ -255,16 +255,22 @@ export function parseIdStatus(text) {
 
 export function parseHousingStatus(text) {
   const q = String(text || "").toLowerCase().trim();
-  if (/^(yes|yeah|yep|i do|i have one)$/.test(q)) return "has";
-  if (/^(no|nope|not yet|unsure|not sure|maybe)$/.test(q)) return "needs";
+  if (!q) return "";
   if (
-    /\b(temporary|not reliable|not safe|shelter|homeless|couch|motel|need housing|find housing|not right now|no place)\b/.test(
+    /\b(don'?t have|do not have|no house|no home|no place|nowhere|homeless|shelter|couch|motel|need housing|find housing|not right now|not yet|temporary|not reliable|not safe|unstable|luck of the draw)\b/.test(
       q
     )
   ) {
     return "needs";
   }
-  if (/\b(yes|safe|stable|reliable place|have (?:a )?place|have housing)\b/.test(q)) return "has";
+  if (/^(no|nope|nah|not sure|unsure|maybe)\b/.test(q)) return "needs";
+  if (/^(yes|yeah|yep|i do|i have one)\b/.test(q)) return "has";
+  if (
+    /\b(reliable place|have (?:a )?(?:place|house|home|housing)|safe place to stay|i have housing)\b/.test(q) &&
+    !/\b(no|not|don'?t|luck)\b/.test(q)
+  ) {
+    return "has";
+  }
   return "";
 }
 

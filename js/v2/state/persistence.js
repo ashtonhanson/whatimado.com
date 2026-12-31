@@ -130,7 +130,7 @@ export function buildGuestSnapshot() {
     userId: session?.mode === "account" ? session.userId : null,
     journey: {
       ...journey,
-      messages: journey.messages.map((m) => ({ role: m.role, content: m.content }))
+      messages: journey.messages.map((m) => (m.before ? { role: m.role, content: m.content, before: m.before } : { role: m.role, content: m.content }))
     },
     profile: normalizeUserProfile(profile),
     location: normalizeUserLocation(location),

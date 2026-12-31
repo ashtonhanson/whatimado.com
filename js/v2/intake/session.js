@@ -22,6 +22,8 @@ import {
   chipStepAnswered
 } from "./profile-chips.js";
 import { applyLocationAnswer, isLocationStep, locationPrompt } from "./location.js";
+import { looksLikeBarePlaceReply } from "./answer-guard.js";
+import { captureIntakeCheckpoint } from "./edit-rewind.js";
 import {
   classifyStabilityContext,
   confirmsHasHousing,
@@ -62,11 +64,12 @@ function founderMode() {
  *   layout: () => void,
  *   flush: () => void,
  *   onComplete: () => Promise<void> | void,
- *   setComposerEnabled: (enabled: boolean) => void
+ *   setComposerEnabled: (enabled: boolean) => void,
+ *   afterChipAnswer?: () => void
  * }} ui
  */
 export function createIntakeController(ui) {
-  const { messagesEl, layout, flush, onComplete, setComposerEnabled } = ui;
+  const { messagesEl, layout, flush, onComplete, setComposerEnabled, afterChipAnswer } = ui;
 
   function pushAdvisor(text) {
     if (!messagesEl) return;
@@ -81,7 +84,11 @@ export function createIntakeController(ui) {
     if (!messagesEl) return;
     const messageIndex = appStore.journey.messages.length;
     appendMessage(messagesEl, "user", text, { messageIndex, editable: true });
-    appStore.journey.messages.push({ role: "user", content: text });
+    appStore.journey.messages.push({
+      role: "user",
+      content: text,
+      before: captureIntakeCheckpoint(appStore)
+    });
     appStore.journey.turnCount += 1;
     touchJourney();
     layout();
@@ -384,6 +391,7 @@ export function createIntakeController(ui) {
     }
     if (!option.field || option.value == null || option.value === "") return false;
     if (!alreadyLogged) pushUser(option.label);
+    afterChipAnswer?.();
     markStepComplete(step);
     appStore.profile = setUserProfileField(appStore.profile, option.field, option.value);
     acknowledgeStabilityAnswer(option.field, option.value);
@@ -425,6 +433,10 @@ export function createIntakeController(ui) {
         return true;
       }
       const result = applyLocationAnswer(step, trimmed, appStore.locationDraft);
+      if (!result.ok) {
+        pushAdvisor(`I still need a place name for that.\n\n${locationPrompt(step, appStore.locationDraft)}`);
+        return true;
+      }
       appStore.locationDraft = result.draft;
       if (result.next === "done") {
         appStore.location = locationFromDraft(result.draft);
@@ -448,8 +460,11 @@ export function createIntakeController(ui) {
 
     if (isChipStep(step)) {
       const parsed = parseChipAnswer(step, trimmed);
-      if (!parsed.value) {
-        pushAdvisor("Pick one of the options below, or say it in your own words.");
+      if (!parsed.value || looksLikeBarePlaceReply(trimmed)) {
+        const hint = looksLikeBarePlaceReply(trimmed)
+          ? "That sounded like a place, not this question. "
+          : "";
+        pushAdvisor(`${hint}Pick one of the options below, or say it in your own words.`);
         showChipsForStep(step);
         return true;
       }
@@ -475,7 +490,13 @@ export function createIntakeController(ui) {
   }
 
   function restoreChips() {
+    resumeCurrentStep();
+  }
+
+  /** Re-open the current intake question after reload or an edit rewind. */
+  function resumeCurrentStep() {
     const step = appStore.journey.profileIntakeStep;
+    hideIntakeChips(messagesEl);
     if (!step || appStore.journey.intakeComplete) return;
     if (step === INTAKE_STEP.PATH_MODE || appStore.journey.awaitingPathModeChoice) {
       useFlexiblePaths();
@@ -495,6 +516,7 @@ export function createIntakeController(ui) {
     startAfterFirstPrompt,
     handleTypedAnswer,
     restoreChips,
+    resumeCurrentStep,
     isBlocking,
     applyPathMode,
     applyChip

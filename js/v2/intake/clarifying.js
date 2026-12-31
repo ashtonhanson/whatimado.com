@@ -74,6 +74,8 @@ export function buildClarifyingPrompt(userText, options = {}) {
   const pathNote = " They will get flexible options at every step, so do not ask them to choose a direct or flexible path.";
   const turn = Number(options.turn) || 1;
   const transcript = String(options.transcript || "").trim().slice(0, 2500);
+  const offScript =
+    "If they answer a different question, refuse, joke, or go off topic, acknowledge what they actually said in one short sentence and ask the needed question again. Do not treat an unrelated reply as the answer.\n";
   const knownFacts =
     "KNOWN FACTS: Treat everything in their opening message as already known — job, business idea, assets, vehicle, constraints, skills. " +
     "Never re-ask a fact they already stated. Dig deeper on what they said (e.g. if they have a van, ask if it is big enough and reliable — do not ask whether they have transport). " +
@@ -88,6 +90,7 @@ export function buildClarifyingPrompt(userText, options = {}) {
       "PRIVACY: Do not collect or repeat medical, substance-use, or mental-health details.\n" +
       knownFacts +
       resources +
+      offScript +
       "Restate in one sentence what you think they can already do or enjoy.\n" +
       "Then ask exactly ONE short question to check whether you misunderstood. Invite them to correct you.\n" +
       "Do not list career options. Do not ask about ID, housing, transport, children, or where they live unless they raised a gap. Plain text only.\n\n" +
@@ -99,6 +102,7 @@ export function buildClarifyingPrompt(userText, options = {}) {
     return (
       "You are whatimado, a practical advisor helping someone grow a product or site — not a personal job hunt.\n" +
       knownFacts +
+      offScript +
       "Ask ONE short follow-up about stage: still testing, first real users, a partner pilot, or funding.\n" +
       "Reference something specific they said. Plain text only. Do not ask where they live.\n\n" +
       `Founder message:\n${safe}${pathNote}`
@@ -110,6 +114,7 @@ export function buildClarifyingPrompt(userText, options = {}) {
       "You are whatimado, an empathetic career/life planning peer. This person may be rebuilding basics before job boards.\n" +
       knownFacts +
       resources +
+      offScript +
       "Ask ONE short question that builds on what they already said — a skill, schedule, asset, or what feels workable.\n" +
       "Do not re-ask vehicle, ID, housing, or children if they already covered it. Do not ask about medical, substance-use, or mental-health history. Plain text only.\n\n" +
       `User: ${safe}${pathNote}`
@@ -121,6 +126,7 @@ export function buildClarifyingPrompt(userText, options = {}) {
     "PRIVACY: Do not collect or repeat medical, substance-use, or mental-health details.\n" +
     knownFacts +
     resources +
+    offScript +
     "Ask exactly ONE short clarifying question that builds on something specific they already said.\n" +
     "Leave room for them to correct a misunderstanding. Do not rush them toward a plan.\n" +
     "Do not ask about ID, housing, transport, children, or where they live unless they raised a gap. Do not list career options yet. Plain text only.\n\n" +

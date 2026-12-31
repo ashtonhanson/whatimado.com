@@ -43,7 +43,9 @@ import { readSession } from "../state/guest-account.js";
 import { closeActivePageIfOpen } from "./pages.js";
 import { journeyHasActiveWork, newMapConfirmMessage } from "./journey-work.js";
 import { confirmStartNewMap } from "./new-map-dialog.js";
-import { createIntakeController } from "../intake/session.js?v=20261228-read1";
+import { createIntakeController } from "../intake/session.js?v=20261230-edit1";
+import { captureIntakeCheckpoint, checkpointForUserMessage, restoreIntakeCheckpoint } from "../intake/edit-rewind.js?v=20261230-edit1";
+import { hideIntakeChips } from "../components/profile-chips.js";
 import { createPathMapController } from "../map/session.js?v=20261228-read1";
 import { fallbackIdeas } from "../map/ideas.js?v=20261222-goal1";
 import { createConfirmGateController } from "../roadmap/session.js?v=20261228-read1";
@@ -542,6 +544,13 @@ export function initChatFlow(ctx) {
     layout,
     flush: flushPersist,
     setComposerEnabled,
+    afterChipAnswer: () => {
+      frameEl?.classList.remove("is-rewinding-answer");
+      if (frameEl?.composerInput) {
+        frameEl.composerInput.value = "";
+        frameEl._autosizeComposer?.();
+      }
+    },
     onComplete: async () => {
       if (appStore.journey.phase === PHASE.EXPLORING) setPhase(PHASE.COACHING);
       if (!appStore.journey.pathsGenerated) await pathMap.generate();
@@ -838,6 +847,16 @@ export function initChatFlow(ctx) {
     pendingEditIndex = null;
     document.querySelectorAll(".v2-msg.is-editing").forEach((el) => el.classList.remove("is-editing"));
     frameEl?.composerInput?.removeAttribute("data-editing-msg");
+    frameEl?.classList.remove("is-rewinding-answer");
+  }
+
+  function chatUndoOptions() {
+    return {
+      kind: "chat",
+      profile: appStore.profile,
+      location: appStore.location,
+      locationDraft: appStore.locationDraft
+    };
   }
 
   function rebuildMessagesDom() {
@@ -862,15 +881,40 @@ export function initChatFlow(ctx) {
   function beginEditUserMessage(index) {
     const turn = appStore.journey.messages[index];
     if (!turn || turn.role !== "user") return;
-    pendingEditIndex = index;
-    document.querySelectorAll(".v2-msg.is-editing").forEach((el) => el.classList.remove("is-editing"));
-    document.querySelector(`.v2-msg[data-msg-index="${index}"]`)?.classList.add("is-editing");
+    const previous = turn.content;
+    pushRoadmapUndo(appStore.journey, chatUndoOptions());
+    syncChatUndoButtons();
+    restoreIntakeCheckpoint(
+      appStore,
+      checkpointForUserMessage(
+        appStore.journey,
+        appStore.profile,
+        appStore.location,
+        appStore.locationDraft,
+        index
+      )
+    );
+    appStore.journey.messages = appStore.journey.messages.slice(0, index);
+    if (Number.isInteger(appStore.journey.threadBreak) && appStore.journey.threadBreak > index) {
+      appStore.journey.threadBreak = index;
+    }
+    pendingEditIndex = null;
+    hideIntakeChips(messagesEl);
+    rebuildMessagesDom();
+    intake.resumeCurrentStep();
+    frameEl?.classList.add("is-rewinding-answer");
+    setComposerEnabled(true);
     if (frameEl?.composerInput) {
-      frameEl.composerInput.value = turn.content;
+      frameEl.composerInput.disabled = false;
+      frameEl.composerInput.value = previous;
       frameEl.composerInput.setAttribute("data-editing-msg", String(index));
+      frameEl._autosizeComposer?.();
       frameEl.composerInput.focus({ preventScroll: true });
       frameEl.focusComposer?.({ glideOnMobile: true });
     }
+    layout();
+    touchJourney();
+    flushPersist();
   }
 
   function syncChatUndoButtons() {
@@ -881,65 +925,6 @@ export function initChatFlow(ctx) {
       button.setAttribute("aria-disabled", enabled ? "false" : "true");
       button.classList.toggle("is-ready", enabled);
     });
-  }
-
-  /** @param {number} index @param {string} text */
-  async function applyEditedUserMessage(index, text) {
-    const trimmed = text.trim();
-    if (!trimmed) return;
-    const turn = appStore.journey.messages[index];
-    if (!turn || turn.role !== "user") return;
-
-    /* Snapshot pre-edit chat so Undo restores the statement they changed by mistake. */
-    pushRoadmapUndo(appStore.journey, { kind: "chat" });
-    syncChatUndoButtons();
-
-    appStore.journey.messages[index] = { ...turn, content: trimmed };
-    appStore.journey.messages = appStore.journey.messages.slice(0, index + 1);
-    if (Number.isInteger(appStore.journey.threadBreak) && appStore.journey.threadBreak > index + 1) {
-      appStore.journey.threadBreak = index + 1;
-    }
-    clearPendingEdit();
-    rebuildMessagesDom();
-    layout();
-    touchJourney();
-    flushPersist();
-
-    const thread = continuationThread(messagesEl);
-    setComposerEnabled(false);
-    const typingEl = appendMessage(thread, "advisor", "…", { typing: true });
-    layout();
-    try {
-      const reply = await callAdvisor(
-        buildExplorationPrompt(
-          appStore.journey.messages,
-          buildSharedPromptContext({
-            journey: appStore.journey,
-            profile: appStore.profile,
-            location: appStore.location
-          })
-        ),
-        { maxTokens: 450, feature: "v2_exploration" }
-      );
-      typingEl.remove();
-      const finalText = reply || "Thanks for the correction — what else should I adjust?";
-      const messageIndex = rememberAdvisorMessage(appStore.journey.messages, finalText);
-      appendMessage(thread, "advisor", finalText, { messageIndex });
-      touchJourney();
-      flushPersist();
-      layout();
-    } catch (error) {
-      typingEl.remove();
-      const failText = "I saved your edit, but could not refresh the reply. Send another message when you are ready.";
-      const messageIndex = rememberAdvisorMessage(appStore.journey.messages, failText);
-      appendMessage(thread, "advisor", failText, { messageIndex });
-      touchJourney();
-      flushPersist();
-      layout();
-      void error;
-    } finally {
-      setComposerEnabled(true);
-    }
   }
 
   function seedHypotheticalChat() {
@@ -1089,13 +1074,8 @@ export function initChatFlow(ctx) {
     cancelPendingComposerDraftSave();
     clearComposerDraft();
 
-    if (pendingEditIndex != null) {
-      const editIndex = pendingEditIndex;
-      await applyEditedUserMessage(editIndex, trimmed);
-      return;
-    }
-
     ensureJourneyStarted(appStore.journey);
+    frameEl?.classList.remove("is-rewinding-answer");
     trackEvent("prompt_submitted");
     dismissGhostMap();
     if (isPreRoadmapCompose()) ensureTypingFullStage();
@@ -1106,14 +1086,18 @@ export function initChatFlow(ctx) {
     }
 
     /* Snapshot pre-send chat so sidebar/header Undo can reverse the turn. */
-    pushRoadmapUndo(appStore.journey, { kind: "chat" });
+    pushRoadmapUndo(appStore.journey, chatUndoOptions());
     syncChatUndoButtons();
 
     const thread = continuationThread(messagesEl);
     const messageIndex = appStore.journey.messages.length;
     appendMessage(thread, "user", trimmed, { messageIndex, editable: true });
     layout();
-    appStore.journey.messages.push({ role: "user", content: trimmed });
+    appStore.journey.messages.push({
+      role: "user",
+      content: trimmed,
+      before: captureIntakeCheckpoint(appStore)
+    });
     appStore.journey.turnCount += 1;
     const briefRefresh = refreshGoalBrief(appStore.journey, appStore.profile, appStore.location, {
       latestUserText: trimmed
@@ -1443,6 +1427,9 @@ export function initChatFlow(ctx) {
 
   document.addEventListener("roadmap-undo-restored", (event) => {
     rebuildMessagesDom();
+    hideIntakeChips(messagesEl);
+    intake.resumeCurrentStep();
+    frameEl?.classList.remove("is-rewinding-answer");
     const pathId = appStore.journey.roadmapPathId || appStore.journey.selectedPathId || "";
     if (pathId && appStore.journey.planConfirmed) {
       offerUnchosenRoadmaps(pathId);
@@ -1468,15 +1455,36 @@ export function initChatFlow(ctx) {
     flushPersist();
   });
 
+  let editPointerHandled = null;
+  function handleEditActivate(event) {
+    const target = event.target instanceof Element ? event.target : null;
+    const editBtn = target?.closest("[data-edit-msg]");
+    if (!(editBtn instanceof HTMLElement)) return false;
+    if (event.type === "click" && editPointerHandled === editBtn) {
+      editPointerHandled = null;
+      event.preventDefault();
+      return true;
+    }
+    if (event.type === "pointerup") {
+      editPointerHandled = editBtn;
+      window.setTimeout(() => {
+        if (editPointerHandled === editBtn) editPointerHandled = null;
+      }, 450);
+    }
+    event.preventDefault();
+    const index = Number.parseInt(editBtn.getAttribute("data-edit-msg") || "", 10);
+    if (Number.isInteger(index)) beginEditUserMessage(index);
+    return true;
+  }
+
+  frameEl?.addEventListener("pointerup", (event) => {
+    handleEditActivate(event);
+  });
+
   frameEl?.addEventListener("click", (event) => {
+    if (handleEditActivate(event)) return;
     const target = /** @type {HTMLElement | null} */ (event.target instanceof HTMLElement ? event.target : null);
     if (!target) return;
-    const editBtn = target.closest("[data-edit-msg]");
-    if (editBtn instanceof HTMLElement) {
-      const index = Number.parseInt(editBtn.getAttribute("data-edit-msg") || "", 10);
-      if (Number.isInteger(index)) beginEditUserMessage(index);
-      return;
-    }
     const clarifyBtn = target.closest(".v2-msg-check__clarify");
     if (clarifyBtn instanceof HTMLElement) {
       const ask =

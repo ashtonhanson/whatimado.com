@@ -442,9 +442,9 @@ whatimado-frame .whatimado-frame__composer {
   pointer-events: none;
 }
 
-/* Multiple-choice answers replace the prompt until they are answered. */
+/* Keep the prompt available with multiple-choice answers so a typed or off-script reply can still be sent. */
 whatimado-frame:has(#v2-intake-chips) .whatimado-frame__composer {
-  display: none !important;
+  display: flex;
 }
 
 /* One soft glow under the prompt + Send pair (not separate shadows). */
@@ -792,14 +792,18 @@ body.v2-app[data-phase="open"][data-home-snap="three-quarter"] whatimado-map .wh
   appearance: none;
   border: 0;
   background: transparent;
-  color: rgba(255, 255, 255, 0.62);
+  color: rgba(255, 255, 255, 0.72);
   font: inherit;
   font-size: 0.68rem;
   letter-spacing: 0.06em;
   text-transform: uppercase;
   cursor: pointer;
-  padding: 0.2rem 0.15rem;
-  min-height: 28px;
+  pointer-events: auto;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  padding: 0.35rem 0.2rem;
+  min-height: 44px;
+  min-width: 44px;
 }
 
 .v2-msg__edit:hover,

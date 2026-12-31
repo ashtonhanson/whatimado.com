@@ -4,7 +4,8 @@ import { escapeHtml, scrollFrameChildIntoView, setStatusMessage } from "../ui.js
 import { confirmStartNewMap } from "../ui/new-map-dialog.js";
 import { shouldBlockJobBoards, writingVoice } from "../intake/stability-gates.js";
 import { buildSharedPromptContext, markMissionsAcceptedForGoal } from "../state/goal-brief.js";
-import { formatUserLocation } from "../state/location.js";
+import { formatUserLocation, normalizeLocationDraft, normalizeUserLocation } from "../state/location.js";
+import { normalizeUserProfile } from "../state/user-profile.js";
 import { normalizeResources, parseResourcesResponse, renderResourcesRail, resourcesForRail, resourcesMatchingFirstMissions } from "./resources.js";
 import { countryKey, countryName } from "./country-resources.js";
 import { bindResourcesAccordions, renderResourcesAccordion, resourcePlaceLabel, resourcesForTask } from "./resources-accordion.js";
@@ -1030,6 +1031,9 @@ export function createMissionsController(ui) {
           syncUndoButtons();
           return;
         }
+        if (restored.profile) appStore.profile = normalizeUserProfile(restored.profile);
+        if (restored.location) appStore.location = normalizeUserLocation(restored.location);
+        if (restored.locationDraft) appStore.locationDraft = normalizeLocationDraft(restored.locationDraft);
         touchJourney();
         flush();
         const focus = appStore.journey.focusMissionId;

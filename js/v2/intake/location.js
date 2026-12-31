@@ -1,5 +1,6 @@
 import { INTAKE_STEP } from "./profile-chips.js";
 import { isLocationSkip, parseLocationAnswer } from "../state/location.js";
+import { looksLikePlaceAnswer } from "./answer-guard.js";
 
 export function locationPrompt(step, draft) {
   if (step === INTAKE_STEP.LOCATION_COUNTRY) {
@@ -31,7 +32,7 @@ export function isLocationStep(step) {
  * @param {string} step
  * @param {string} text
  * @param {import("../state/location.js").LocationDraft} draft
- * @returns {{ draft: import("../state/location.js").LocationDraft, next: string | "done", full?: boolean }}
+ * @returns {{ ok: boolean, draft: import("../state/location.js").LocationDraft, next: string | "done", full?: boolean }}
  */
 export function applyLocationAnswer(step, text, draft) {
   const trimmed = String(text || "").trim();
@@ -40,7 +41,11 @@ export function applyLocationAnswer(step, text, draft) {
   if (step === INTAKE_STEP.LOCATION_COUNTRY) {
     const parsed = parseLocationAnswer(trimmed);
     if (parsed.city && (parsed.region || parsed.country) && trimmed.includes(",")) {
+      if (!looksLikePlaceAnswer(parsed.city) || (parsed.country && !looksLikePlaceAnswer(parsed.country))) {
+        return { ok: false, draft: nextDraft, next: step };
+      }
       return {
+        ok: true,
         draft: {
           country: parsed.country || trimmed,
           region: parsed.region,
@@ -51,24 +56,36 @@ export function applyLocationAnswer(step, text, draft) {
         full: true
       };
     }
+    if (!looksLikePlaceAnswer(trimmed, { allowSkip: true })) {
+      return { ok: false, draft: nextDraft, next: step };
+    }
     nextDraft.country = trimmed;
-    return { draft: nextDraft, next: INTAKE_STEP.LOCATION_REGION };
+    return { ok: true, draft: nextDraft, next: INTAKE_STEP.LOCATION_REGION };
   }
 
   if (step === INTAKE_STEP.LOCATION_REGION) {
+    if (!looksLikePlaceAnswer(trimmed, { allowSkip: true })) {
+      return { ok: false, draft: nextDraft, next: step };
+    }
     nextDraft.region = isLocationSkip(trimmed) ? "" : trimmed;
-    return { draft: nextDraft, next: INTAKE_STEP.LOCATION_CITY };
+    return { ok: true, draft: nextDraft, next: INTAKE_STEP.LOCATION_CITY };
   }
 
   if (step === INTAKE_STEP.LOCATION_CITY) {
-    nextDraft.city = trimmed;
-    return { draft: nextDraft, next: INTAKE_STEP.LOCATION_POSTAL };
+    if (!looksLikePlaceAnswer(trimmed, { allowSkip: true })) {
+      return { ok: false, draft: nextDraft, next: step };
+    }
+    nextDraft.city = isLocationSkip(trimmed) ? "" : trimmed;
+    return { ok: true, draft: nextDraft, next: INTAKE_STEP.LOCATION_POSTAL };
   }
 
   if (step === INTAKE_STEP.LOCATION_POSTAL) {
+    if (!looksLikePlaceAnswer(trimmed, { allowSkip: true, allowPostal: true })) {
+      return { ok: false, draft: nextDraft, next: step };
+    }
     nextDraft.postal = isLocationSkip(trimmed) ? "" : trimmed;
-    return { draft: nextDraft, next: "done" };
+    return { ok: true, draft: nextDraft, next: "done" };
   }
 
-  return { draft: nextDraft, next: step };
+  return { ok: false, draft: nextDraft, next: step };
 }

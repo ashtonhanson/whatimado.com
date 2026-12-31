@@ -8,7 +8,18 @@ import { reconcileResourceDraftStamps } from "./drafts.js";
  *   focusMissionId: string | null,
  *   messages?: unknown[],
  *   threadBreak?: number | null,
- *   kind?: "roadmap" | "chat"
+ *   kind?: "roadmap" | "chat",
+ *   profile?: unknown,
+ *   location?: unknown,
+ *   locationDraft?: unknown,
+ *   profileIntakeStep?: string | null,
+ *   completedIntakeSteps?: string[],
+ *   intakeComplete?: boolean,
+ *   clarifyingQuestionsAsked?: number,
+ *   locationConfirmed?: boolean,
+ *   awaitingPathModeChoice?: boolean,
+ *   pathMode?: "direct"|"flexible"|null,
+ *   turnCount?: number
  * }} RoadmapUndoSnapshot */
 
 export const ROADMAP_UNDO_MAX = 25;
@@ -20,7 +31,12 @@ function clone(value) {
 
 /**
  * @param {import("../state/journey.js").Journey} journey
- * @param {{ kind?: "roadmap" | "chat" }} [options]
+ * @param {{
+ *   kind?: "roadmap" | "chat",
+ *   profile?: unknown,
+ *   location?: unknown,
+ *   locationDraft?: unknown
+ * }} [options]
  * @returns {RoadmapUndoSnapshot}
  */
 export function snapshotRoadmapState(journey, options = {}) {
@@ -31,7 +47,18 @@ export function snapshotRoadmapState(journey, options = {}) {
     taskChats: clone(journey.taskChats || {}),
     focusMissionId: typeof journey.focusMissionId === "string" ? journey.focusMissionId : null,
     messages: clone(journey.messages || []),
-    threadBreak: Number.isInteger(journey.threadBreak) ? journey.threadBreak : null
+    threadBreak: Number.isInteger(journey.threadBreak) ? journey.threadBreak : null,
+    profile: options.profile ? clone(options.profile) : undefined,
+    location: options.location ? clone(options.location) : undefined,
+    locationDraft: options.locationDraft ? clone(options.locationDraft) : undefined,
+    profileIntakeStep: journey.profileIntakeStep || null,
+    completedIntakeSteps: clone(journey.completedIntakeSteps || []),
+    intakeComplete: Boolean(journey.intakeComplete),
+    clarifyingQuestionsAsked: Number(journey.clarifyingQuestionsAsked) || 0,
+    locationConfirmed: Boolean(journey.locationConfirmed),
+    awaitingPathModeChoice: Boolean(journey.awaitingPathModeChoice),
+    pathMode: journey.pathMode === "direct" || journey.pathMode === "flexible" ? journey.pathMode : null,
+    turnCount: Number(journey.turnCount) || 0
   };
 }
 
@@ -94,5 +121,23 @@ export function popRoadmapUndo(journey) {
   if (snap.threadBreak === null || Number.isInteger(snap.threadBreak)) {
     journey.threadBreak = snap.threadBreak ?? null;
   }
-  return { ok: true, kind: snap.kind || "roadmap" };
+  if (snap.kind === "chat") {
+    if ("profileIntakeStep" in snap) journey.profileIntakeStep = snap.profileIntakeStep || null;
+    if (Array.isArray(snap.completedIntakeSteps)) journey.completedIntakeSteps = clone(snap.completedIntakeSteps) || [];
+    if ("intakeComplete" in snap) journey.intakeComplete = Boolean(snap.intakeComplete);
+    if ("clarifyingQuestionsAsked" in snap) journey.clarifyingQuestionsAsked = Number(snap.clarifyingQuestionsAsked) || 0;
+    if ("locationConfirmed" in snap) journey.locationConfirmed = Boolean(snap.locationConfirmed);
+    if ("awaitingPathModeChoice" in snap) journey.awaitingPathModeChoice = Boolean(snap.awaitingPathModeChoice);
+    if ("pathMode" in snap) {
+      journey.pathMode = snap.pathMode === "direct" || snap.pathMode === "flexible" ? snap.pathMode : null;
+    }
+    if ("turnCount" in snap) journey.turnCount = Number(snap.turnCount) || 0;
+  }
+  return {
+    ok: true,
+    kind: snap.kind || "roadmap",
+    profile: snap.profile,
+    location: snap.location,
+    locationDraft: snap.locationDraft
+  };
 }

@@ -5,7 +5,7 @@ import { normalizeTaskChats } from "../roadmap/task-chat.js";
 import { normalizeGoalBrief } from "./goal-brief.js";
 
 /** @typedef {import("../phases.js").Phase} Phase */
-/** @typedef {{ role: "user"|"assistant", content: string }} JourneyMessage */
+/** @typedef {{ role: "user"|"assistant", content: string, before?: import("../intake/edit-rewind.js").IntakeCheckpoint }} JourneyMessage */
 /** @typedef {{
  *   id: string | null,
  *   createdAt: number,
@@ -135,7 +135,8 @@ function normalizeMessages(raw) {
       const role = entry.role === "user" ? "user" : "assistant";
       const content = String(entry.content || "").trim();
       if (!content) return null;
-      return { role, content };
+      const before = role === "user" && entry.before && typeof entry.before === "object" ? entry.before : null;
+      return before ? { role, content, before } : { role, content };
     })
     .filter(Boolean)
     .slice(-200);
