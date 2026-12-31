@@ -1062,10 +1062,15 @@ export class WhatimadoMap extends HTMLElement {
     /* Chat focus reclaims the camera after a manual pan/zoom. */
     this._userPanned = false;
 
-    // Chat follow must not undo the selected-path overview above the prompt.
-    if (this._liveNodes.some((node) => node.type === "task") && this._fitWorkPicture()) {
+    // Keep the left-to-right roadmap fit, then close in on the chat-visible section.
+    if (this._liveNodes.some((node) => node.type === "task")) {
+      const from = { zoom: this._zoom, panX: this._panX, panY: this._panY };
       this._chatFollowId = this._chatFollowTargetId = id;
-      return;
+      this._focusNodeId = id;
+      if (this._fitWorkPicture()) {
+        if (animate) this._easeCameraFrom(from, CAMERA_EASE_MS);
+        return;
+      }
     }
 
     const alreadyHere =
@@ -1665,7 +1670,7 @@ export class WhatimadoMap extends HTMLElement {
     const from = { zoom: this._zoom, panX: this._panX, panY: this._panY };
     this._userPanned = false;
     if (hasRoadmapColumns) {
-      /* Default framing: center the selected roadmap in the band above the prompt. */
+      /* Default framing: You on the left, the roadmap running right, close on the chat section. */
       this._fitBand({
         centerNodeId: this._missionFocusId(workId) || workId,
         from,
@@ -1866,18 +1871,30 @@ export class WhatimadoMap extends HTMLElement {
   }
 
   /**
-   * You, the selected path, and its missions/tasks.
-   * Unused paths and option spokes stay out so the camera can sit closer on the work in chat.
+   * Every live roadmap node, so hanging tasks, unused paths, and option spokes stay in the band.
    * @returns {Set<string>|null}
    */
   _workPictureIds() {
-    const pathId = appStore.journey.roadmapPathId || this._selectedId || graphStore.selectedId;
-    const ids = new Set();
-    this._liveNodes.forEach((node) => {
-      if (node.type === "start" || node.type === "mission" || node.type === "task") ids.add(node.id);
-      if (node.type === "path" && (!pathId || node.id === pathId)) ids.add(node.id);
-    });
+    const ids = new Set(this._liveNodes.map((node) => node.id));
     return ids.size ? ids : null;
+  }
+
+  /**
+   * You plus the mission column the chat is currently on, so the camera can stay close.
+   * @returns {Set<string>}
+   */
+  _roadmapCloseIds() {
+    const ids = new Set(["start"]);
+    const pathId = appStore.journey.roadmapPathId || this._selectedId || graphStore.selectedId;
+    if (pathId) ids.add(pathId);
+    const focusId = this._chatFollowId || this._workFocusId();
+    const missionId = this._missionFocusId(focusId) || focusId;
+    if (missionId) ids.add(missionId);
+    this._liveNodes.forEach((node) => {
+      if (node.type === "task" && node.parentId === missionId) ids.add(node.id);
+      if (node.id === focusId) ids.add(node.id);
+    });
+    return ids;
   }
 
   /**
@@ -1890,26 +1907,102 @@ export class WhatimadoMap extends HTMLElement {
   }
 
   /**
-   * Default roadmap camera (load, 3/4, bottom snap, crosshair): fit most of the
-   * selected path and center it in the space above the prompt.
+   * Default roadmap camera: You on the left of the menu→prompt band, the whole
+   * map visible top to bottom, and a close-up on the chat-observed section.
    * @returns {boolean}
    */
   _fitWorkPicture() {
     const ids = this._workPictureIds();
     if (!ids) return false;
-    const fitted = this._fitIdsInOpenBand(ids, { allowShrink: true });
-    if (!fitted) return false;
-    const before = { panX: this._panX, panY: this._panY };
-    this._keepYouClusterOnStage();
-    const box = this._workPictureScreenBox(ids);
+    const stage = this.querySelector(".whatimado-map__stage")?.getBoundingClientRect();
     const band = this._openBand();
-    if (box && band && (box.top < band.top - 2 || box.bottom > band.bottom + 2)) {
-      this._panX = before.panX;
-      this._panY = before.panY;
+    if (!stage || !band) return false;
+    const top = band.top;
+    const bottom = band.bottom;
+    if (bottom - top < 60) return false;
+    const mobile = window.matchMedia("(max-width: 900px)").matches;
+    const padX = mobile ? 12 : 16;
+    const padY = 6;
+    const leftLimit = mobile ? stage.left + padX : Math.max(stage.left + padX, band.left);
+    const rightLimit = Math.min(stage.right - padX, band.right);
+    const preferFloor = mapLayoutZoom();
+    const floor = mobile ? Math.max(ZOOM_OVERVIEW_MIN, 0.22) : 0.26;
+    const closeIds = this._roadmapCloseIds();
+
+    this._stopCameraEase();
+    this._stopPanGlide();
+    this._zoom = mapLayoutZoom();
+    for (let pass = 0; pass < 8; pass++) {
       this._applyPanTransform();
       this._layoutCallouts();
+      const box = this._workPictureScreenBox(ids);
+      const closeBox = this._workPictureScreenBox(closeIds);
+      const youBox = this._workPictureScreenBox(new Set(["start"]));
+      if (!box || !youBox) return false;
+      const overflowY = box.bottom - box.top - (bottom - top - padY * 2);
+      const overflowCloseX = closeBox ? closeBox.right - closeBox.left - (rightLimit - leftLimit) : 0;
+      this._nudgePanByScreen(
+        leftLimit - youBox.left,
+        (top + bottom) / 2 - (box.top + box.bottom) / 2
+      );
+      const placed = this._workPictureScreenBox(ids) || box;
+      const placedClose = this._workPictureScreenBox(closeIds) || closeBox;
+      const focusId = this._chatFollowId || this._workFocusId();
+      const focusBox = focusId ? this._workPictureScreenBox(new Set([focusId, this._missionFocusId(focusId)].filter(Boolean))) : placedClose;
+      if (focusBox && focusBox.right > rightLimit + 2) {
+        this._nudgePanByScreen(rightLimit - focusBox.right, 0);
+      }
+      const settled = this._workPictureScreenBox(ids) || placed;
+      const settledClose = this._workPictureScreenBox(closeIds) || placedClose;
+      const verticalFits = settled.top >= top + 1 && settled.bottom <= bottom - 1;
+      const closeFits = !settledClose || (settledClose.left >= leftLimit - 4 && settledClose.right <= rightLimit + 4);
+      if ((verticalFits && closeFits) || this._zoom <= floor + 0.001 || pass === 7) {
+        this._layoutCallouts();
+        this._clampRoadmapInBand({ ids, leftLimit, rightLimit, top, bottom, pinYou: !focusBox || focusBox.right <= rightLimit + 2 });
+        this._fitZoomFloor = this._zoom;
+        this._layoutCallouts();
+        return true;
+      }
+      const unit = this._liveLayer?.getScreenCTM();
+      if (!unit) return false;
+      const nodes = this._liveNodes.filter((node) => ids.has(node.id));
+      const ys = nodes.map((node) => node.y);
+      const spanY = Math.max(0.04, Math.max(...ys) - Math.min(...ys)) * VIEW_H * Math.abs(unit.d);
+      const closeNodes = this._liveNodes.filter((node) => closeIds.has(node.id));
+      const closeXs = closeNodes.map((node) => node.x);
+      const spanCloseX = Math.max(0.04, Math.max(...closeXs) - Math.min(...closeXs)) * VIEW_W * Math.abs(unit.a);
+      const shrink = Math.max(
+        overflowY / Math.max(1, spanY),
+        overflowCloseX / Math.max(1, spanCloseX),
+        0
+      );
+      const nextZoom = this._zoom * Math.max(0.92, 1 - shrink * 0.55);
+      this._zoom = Math.max(floor, Math.min(preferFloor, nextZoom));
     }
+    this._fitZoomFloor = this._zoom;
+    this._layoutCallouts();
+    this._clampRoadmapInBand({ ids, leftLimit, rightLimit, top, bottom, pinYou: true });
     return true;
+  }
+
+  /**
+   * Keep the painted roadmap inside the menu→prompt band, with You on the left when it still fits.
+   * @param {{ ids: Set<string>, leftLimit: number, rightLimit: number, top: number, bottom: number, pinYou?: boolean }} spec
+   */
+  _clampRoadmapInBand({ ids, leftLimit, rightLimit, top, bottom, pinYou = true }) {
+    const box = this._workPictureScreenBox(ids);
+    const youBox = this._workPictureScreenBox(new Set(["start"]));
+    if (!box) return;
+    let dx = 0;
+    let dy = 0;
+    if (box.bottom > bottom - 2) dy = bottom - 2 - box.bottom;
+    else if (box.top < top + 2) dy = top + 2 - box.top;
+    if (pinYou && youBox && youBox.left > leftLimit + 2) dx = leftLimit - youBox.left;
+    else if (box.left < leftLimit - 2) dx = leftLimit - box.left;
+    if (box.right + dx > rightLimit + 2 && box.left + dx > leftLimit) {
+      dx -= box.right + dx - rightLimit;
+    }
+    if (Math.abs(dx) >= 1 || Math.abs(dy) >= 1) this._nudgePanByScreen(dx, dy);
   }
 
   /**

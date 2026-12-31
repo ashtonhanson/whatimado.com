@@ -462,26 +462,16 @@ function youSpokeRadius() {
   const px = mobile ? SPOKE_SCREEN_PX.mobile : SPOKE_SCREEN_PX.desktop;
   const unit = layoutScreenScale();
   if (!(unit > 0)) return px;
-  const radius = px / unit;
-  if (!mobile) return radius;
-  /* Analytics is the leftmost linked spoke (~215°). Past this length its dot leaves the map and the title detaches. */
-  const leftCos = Math.cos((215 * Math.PI) / 180);
-  const maxRadius = (YOU_LINKED.x - 28) / -leftCos;
-  return Math.min(radius, maxRadius);
+  return px / unit;
 }
 
-/** Phone option spokes reach a little past the cap so the Settings title clears its neighbours. */
-const MOBILE_OPTION_SPOKE_PUSH = 1.06;
-
-/** Settings, Analytics, Notes, and My Paths sit further from You than the chosen path. */
+/** Settings, Analytics, Notes, and My Paths sit above You, close enough for the menu→prompt band. */
 function optionSpokeRadius() {
   const base = youSpokeRadius();
-  if (!isMobileMapLayout()) return base * 1.08;
+  if (!isMobileMapLayout()) return base * 0.78;
   const unit = layoutScreenScale();
-  const wanted = unit > 0 ? 108 / unit : base * 1.45;
-  const leftCos = Math.cos((215 * Math.PI) / 180);
-  const maxRadius = (YOU_LINKED.x + 48) / -leftCos;
-  return Math.min(Math.max(base, wanted), maxRadius) * MOBILE_OPTION_SPOKE_PUSH;
+  const wanted = unit > 0 ? 72 / unit : base * 1.1;
+  return Math.max(base * 0.82, wanted);
 }
 
 /**
@@ -498,12 +488,12 @@ function optionRing(degrees, radius) {
   );
 }
 
-/** The selected roadmap runs right, so the options arc ~60° apart over You — titles stay readable. */
+/** The selected roadmap runs right, so the options fan above and to the right of You. */
 const LINKED_OPTION_DEGREES = {
-  "option-analytics": 220,
-  "option-settings": 160,
-  "option-notes": 100,
-  "option-roadmaps": 45
+  "option-analytics": 92,
+  "option-settings": 70,
+  "option-notes": 48,
+  "option-roadmaps": 26
 };
 const OPTION_OFFSETS = [
   { dx: -175, dy: -90 },
