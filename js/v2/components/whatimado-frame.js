@@ -1,4 +1,4 @@
-import { FrameDockController, SNAP } from "../frame-dock.js?v=20261230-smooth6";
+import { FrameDockController, SNAP } from "../frame-dock.js?v=20261231-dock1";
 import { FrameBreatheController } from "../frame-breathe.js";
 
 import { buildFrameTemplate } from "../frame/template.js";

@@ -369,6 +369,10 @@ export class FrameDockController {
   /** After send — floor the composer, park at mid reading (sheet covers lower ¾) */
   mobileGlideToBottom() {
     if (!this._mobileMode || !this.mainEl) return;
+    if (document.body.classList.contains("is-chat-full-stage")) {
+      this.raiseChatForTyping({ animate: true });
+      return;
+    }
 
     this._mobileChatSheet = true;
     // Drop keyboard pin + focus packing so the sheet can settle to the floor.
@@ -780,6 +784,10 @@ export class FrameDockController {
   /** After first prompt — fade home copy; stay at landing so the map stays fully visible */
   enterDockedHome({ animate = true } = {}) {
     if (!this.mainEl) return;
+    if (document.body.classList.contains("is-chat-full-stage")) {
+      this.raiseChatForTyping({ animate });
+      return;
+    }
 
     this._stopMotion();
     this._docked = true;
@@ -810,6 +818,38 @@ export class FrameDockController {
         this._finishDockTransition();
       }
     });
+  }
+
+  /**
+   * Lift the prompt sheet to the top snap so chat can use the full frame.
+   * Keeps the mobile keyboard pin if the composer is already focused.
+   * @param {{ animate?: boolean }} [options]
+   */
+  raiseChatForTyping({ animate = true } = {}) {
+    if (!this.mainEl) return;
+
+    if (this._mobileMode) {
+      this._mobileChatSheet = true;
+      this.snapTo(SNAP.MOBILE_EXPANDED, { animate });
+      if (this._keyboardDocked || document.body.classList.contains("is-mobile-composer-focus")) {
+        const anchors = this._refreshAnchors();
+        if (anchors) {
+          const mainRect = this.mainEl.getBoundingClientRect();
+          this._keyboardFrozenTop = mainRect.top + (anchors.expandedTop ?? anchors.topLock);
+        }
+        this.syncMobileKeyboard();
+      }
+      return;
+    }
+
+    if (!this._docked) {
+      this._stopMotion();
+      this._docked = true;
+      this.frameEl.classList.add("is-docked");
+      document.body.classList.add("is-hero-dismissing");
+      document.documentElement.style.setProperty("--v2-kicker-reserve", "0px");
+    }
+    this.snapTo(SNAP.TOP, { animate });
   }
 
   /** @param {typeof SNAP[keyof typeof SNAP]} snapId */

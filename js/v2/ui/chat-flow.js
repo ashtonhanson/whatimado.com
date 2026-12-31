@@ -46,7 +46,7 @@ import { confirmStartNewMap } from "./new-map-dialog.js";
 import { createIntakeController } from "../intake/session.js?v=20261230-listen2";
 import { captureIntakeCheckpoint, checkpointForUserMessage, restoreIntakeCheckpoint } from "../intake/edit-rewind.js?v=20261230-edit1";
 import { hideIntakeChips } from "../components/profile-chips.js";
-import { createPathMapController } from "../map/session.js?v=20261228-read1";
+import { createPathMapController } from "../map/session.js?v=20261231-dock1";
 import { fallbackIdeas } from "../map/ideas.js?v=20261222-goal1";
 import { createConfirmGateController } from "../roadmap/session.js?v=20261228-read1";
 import { createMissionsController } from "../roadmap/missions.js";
@@ -154,46 +154,42 @@ export function initChatFlow(ctx) {
     setPhase(appStore.journey.phase, { animate: !instant, instant });
   }
 
-  /** True while a new roadmap is still being written — map stays in the band above chat. */
-  function isPreRoadmapCompose() {
-    const phase = appStore.journey.phase;
-    return (
-      phase === PHASE.OPEN ||
-      phase === PHASE.EXPLORING ||
-      phase === PHASE.COACHING ||
-      !appStore.journey.pathsGenerated
+  /** True after the user has chosen a path or confirmed a roadmap. */
+  function hasPickedRoadmap() {
+    return Boolean(
+      appStore.journey.planConfirmed ||
+        appStore.journey.roadmapPathId ||
+        appStore.journey.selectedPathId
     );
   }
 
-  /**
-   * Keep the prompt visible without covering the node map or taking the full vertical frame.
-   * Desktop stays at HOME; mobile stays collapsed (¾) so the map band remains above the sheet.
-   */
-  function ensureTypingFullStage() {
-    const dock = frameEl?._dock;
-    if (!dock) return;
-    document.body.classList.remove("is-chat-full-stage");
-    if (MOBILE_MQ.matches) {
-      if (!dock._mobileChatSheet) dock.enterMobileChatMode?.();
-      if (dock.activeSnap === SNAP.MOBILE_EXPANDED) {
-        dock.snapTo(SNAP.MOBILE_COLLAPSED, { animate: true });
-      }
-      return;
-    }
-    if (!frameEl?.classList.contains("is-docked")) {
-      frameEl?.onHeroDismissed?.({ animate: false });
-    }
-    if (dock.activeSnap === SNAP.TOP) {
-      dock.snapTo(SNAP.HOME, { animate: true });
-    }
+  /** True while chat is still open and no roadmap has been picked. */
+  function isPreRoadmapCompose() {
+    return !hasPickedRoadmap();
   }
 
-  /** After paths exist, drop the sheet so chat has room; map waits for a selection. */
+  /**
+   * Once typing starts, lift the prompt frame all the way up until a roadmap is picked.
+   * @param {{ animate?: boolean }} [options]
+   */
+  function raiseFrameForTyping({ animate = true } = {}) {
+    if (hasPickedRoadmap()) return;
+    const dock = frameEl?._dock;
+    if (!dock) return;
+    document.body.classList.add("is-chat-full-stage");
+    dock.raiseChatForTyping?.({ animate });
+  }
+
+  /** After a roadmap is picked, drop the sheet so the map can sit above the prompt. */
   function settleFrameAfterPathsReady() {
     const dock = frameEl?._dock;
     document.body.classList.remove("is-chat-full-stage");
     dock?.releaseMobileComposerFocus?.();
     if (!dock) return;
+    if (!isDemo && !hasPickedRoadmap()) {
+      raiseFrameForTyping();
+      return;
+    }
     if (MOBILE_MQ.matches) {
       dock.mobileGlideToBottom?.() || dock.snapTo(SNAP.MOBILE_COLLAPSED, { animate: true });
       return;
@@ -1013,6 +1009,8 @@ export function initChatFlow(ctx) {
         ? tailEl
         : null;
     if (endEl) scrollFrameChildIntoView(endEl, { toEnd: !journey.planConfirmed });
+    if (hasPickedRoadmap()) settleFrameAfterPathsReady();
+    else if (journey.messages.length) raiseFrameForTyping({ animate: false });
     return true;
   }
 
@@ -1078,11 +1076,12 @@ export function initChatFlow(ctx) {
     frameEl?.classList.remove("is-rewinding-answer");
     trackEvent("prompt_submitted");
     dismissGhostMap();
-    if (isPreRoadmapCompose()) ensureTypingFullStage();
+    if (isPreRoadmapCompose()) raiseFrameForTyping();
     setComposerEnabled(false);
 
     if (appStore.journey.phase === PHASE.OPEN) {
       setPhase(PHASE.EXPLORING);
+      if (isPreRoadmapCompose()) raiseFrameForTyping();
     }
 
     /* Snapshot pre-send chat so sidebar/header Undo can reverse the turn. */
@@ -1416,8 +1415,7 @@ export function initChatFlow(ctx) {
   frameEl?.composerInput?.addEventListener("input", () => {
     if (!frameEl.composerInput?.value.trim()) return;
     dismissGhostMap();
-    /* Phone: re-docking the sheet mid-keystroke drops it behind the keyboard. Submit docks it. */
-    if (isPreRoadmapCompose() && !MOBILE_MQ.matches) ensureTypingFullStage();
+    if (isPreRoadmapCompose()) raiseFrameForTyping();
   });
 
   frameEl?.addEventListener("composer-submit", (event) => {

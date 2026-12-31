@@ -191,14 +191,22 @@ export function createPathMapController(ui) {
       flush();
       trackEvent("map_generated", { paths: ideas.length });
       scrollFrameChildIntoView(possibilitiesEl());
-      /* Settle the sheet so the possibility map stays visible above the prompt. */
-      document.body.classList.remove("is-chat-full-stage");
+      /* Keep the chat sheet up until a roadmap is picked, then drop it for the map. */
       const frame = document.getElementById("dynamic-frame");
-      frame?._dock?.releaseMobileComposerFocus?.();
-      if (window.matchMedia("(max-width: 900px)").matches) {
-        frame?._dock?.mobileGlideToBottom?.() || frame?._dock?.snapTo?.("mobile-collapsed", { animate: true });
+      const picked = Boolean(
+        appStore.journey.planConfirmed || appStore.journey.roadmapPathId || appStore.journey.selectedPathId
+      );
+      if (!picked) {
+        document.body.classList.add("is-chat-full-stage");
+        frame?._dock?.raiseChatForTyping?.({ animate: true });
       } else {
-        frame?._dock?.snapTo?.("home", { animate: true });
+        document.body.classList.remove("is-chat-full-stage");
+        frame?._dock?.releaseMobileComposerFocus?.();
+        if (window.matchMedia("(max-width: 900px)").matches) {
+          frame?._dock?.mobileGlideToBottom?.() || frame?._dock?.snapTo?.("mobile-collapsed", { animate: true });
+        } else {
+          frame?._dock?.snapTo?.("home", { animate: true });
+        }
       }
       mapEl?.syncLiveFromStore();
       window.setTimeout(() => {
