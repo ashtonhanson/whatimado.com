@@ -1333,8 +1333,9 @@
     border-bottom: none;
   }
 
-  body.is-mobile-composer-focus whatimado-frame.is-mobile-docked.is-mobile-typing .whatimado-frame__composer {
-    padding-top: 0.45rem;
+  /* Keep composer padding stable from rest through focus so the strip does not jump. */
+  whatimado-frame.is-mobile-docked.is-mobile-typing .whatimado-frame__composer {
+    padding-top: 0.55rem;
   }
 
   /* Keep the row in flow even when Android dismisses the keyboard without blur. */
@@ -1364,8 +1365,7 @@
 
   body.is-mobile-composer-focus whatimado-frame .whatimado-frame__body-wrap::before,
   body.is-mobile-composer-focus whatimado-frame .whatimado-frame__body-wrap::after,
-  body.is-mobile-composer-focus whatimado-frame .whatimado-frame__composer::before,
-  body.is-mobile-composer-focus whatimado-frame.is-mobile-docked.has-chat:has(.v2-mission-chat__input:focus) .whatimado-frame__composer {
+  body.is-mobile-composer-focus whatimado-frame.is-mobile-docked.has-chat:has(.v2-mission-chat__input:focus) .whatimado-frame__composer::before {
     display: none;
   }
 
@@ -1394,6 +1394,17 @@
     min-height: 5.5rem;
   }
 
+  /* Open home: keep the prompt strip compact and fully above the keys. */
+  body.v2-app[data-phase="open"] whatimado-frame.is-mobile-docked.is-mobile-keyboard:not(.has-chat) {
+    min-height: 5.5rem;
+    max-height: none;
+  }
+
+  body.v2-app[data-phase="open"] whatimado-frame.is-mobile-docked.is-mobile-keyboard:not(.has-chat) .whatimado-frame__inner {
+    height: 100%;
+    min-height: 5.5rem;
+  }
+
   whatimado-frame.is-mobile-docked.is-mobile-keyboard .whatimado-frame__inner {
     min-height: 0;
     max-height: none;
@@ -1407,12 +1418,22 @@
     pointer-events: none;
   }
 
-  body.is-mobile-keyboard-open .v2-brand-word {
-    opacity: 0;
-  }
-
+  whatimado-frame .whatimado-frame__composer-input,
   whatimado-frame.is-mobile-docked .whatimado-frame__composer-input {
     font-size: 16px;
+    field-sizing: fixed;
+    min-height: 42px;
+  }
+
+  whatimado-frame .whatimado-frame__composer-send,
+  whatimado-frame.is-mobile-docked .whatimado-frame__composer-send {
+    height: 42px;
+    min-height: 42px;
+    max-height: 42px;
+  }
+
+  whatimado-frame.is-mobile-docked {
+    will-change: auto;
   }
 
   whatimado-frame.is-mobile-hint .whatimado-frame__inner {

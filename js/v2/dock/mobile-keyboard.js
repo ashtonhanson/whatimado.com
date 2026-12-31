@@ -1,16 +1,17 @@
 import { SNAP } from "./constants.js";
 import { measureCssVarLength } from "../layout/measure-css-var.js";
-import { typingSheetTop, typingViewport } from "./typing-viewport.js?v=20261222-keyboard1";
-import { syncMobileFocusLift, syncMobileReadingMap } from "./mobile-focus-lift.js?v=20261201-kicker-group11";
+import { typingSheetTop, typingViewport } from "./typing-viewport.js?v=20261230-smooth6";
+import { syncMobileFocusLift, syncMobileReadingMap } from "./mobile-focus-lift.js?v=20261230-smooth6";
 
 /** Ignore brief inset=0 blips while iOS is still opening/closing the keyboard. */
 const KEYBOARD_CLOSE_GRACE_MS = 220;
 
 function currentViewport(controller) {
+  const rest = controller._beforeFocusHeight || controller._restViewportHeight || 0;
   return typingViewport(
     document.documentElement.clientHeight || window.innerHeight,
     window.visualViewport,
-    controller._beforeFocusHeight,
+    rest,
     navigator.virtualKeyboard?.boundingRect,
     window.innerHeight
   );
@@ -46,6 +47,7 @@ function showReply(controller, viewport) {
     if (document.activeElement === input && input.selectionStart === input.value.length) {
       input.scrollTop = input.scrollHeight;
     }
+    if (!controller._mobileChatSheet && !frame.classList.contains("has-chat")) return;
     const body = frame.querySelector(".whatimado-frame__body");
     const { target, thread } = replyContext(frame);
     if (!body || !target?.getClientRects().length) return;
@@ -90,21 +92,30 @@ export function syncMobileKeyboard(controller) {
     document.body.classList.add("is-mobile-keyboard-open");
     // Resolve 100% against the actual fixed container, not window.innerHeight.
     // The latter may already exclude the keyboard while CSS still includes it.
-    frame.style.bottom = `calc(100% - ${viewport.bottom - clearance}px)`;
-    frame.style.removeProperty("height");
+    const bottom = `calc(100% - ${viewport.bottom - clearance}px)`;
+    if (frame.style.bottom !== bottom) frame.style.bottom = bottom;
     frame.style.removeProperty("transform");
     const available = viewport.bottom - viewport.top;
     frame.style.setProperty("--typing-max-height", `${Math.max(40, Math.min(160, available * 0.25))}px`);
     if (hasChat) {
+      frame.style.removeProperty("height");
       const { reply, thread, target } = replyContext(frame);
       const chrome = frame.querySelector(".whatimado-frame__composer").offsetHeight +
         frame.querySelector(".whatimado-frame__drag-rail").offsetHeight +
         frame.querySelector(".whatimado-frame__resources-fold").offsetHeight + clearance;
       const replyHeight = (reply?.offsetHeight ?? 0) + (thread ? target.offsetHeight + 12 : 0);
       const top = typingSheetTop(controller._keyboardFrozenTop, viewport, headerH, chrome, replyHeight);
-      frame.style.top = `${top}px`;
+      const topPx = `${top}px`;
+      if (frame.style.top !== topPx) frame.style.top = topPx;
     } else {
+      /* Open home: keep the short prompt strip. Pin it above the keys instead of stretching. */
       frame.style.top = "auto";
+      const chromeH = Math.max(
+        88,
+        Math.ceil(frame.querySelector(".whatimado-frame__composer")?.offsetHeight || 64) + 28
+      );
+      const heightPx = `${chromeH}px`;
+      if (frame.style.height !== heightPx) frame.style.height = heightPx;
     }
     return;
   }
@@ -150,6 +161,8 @@ export function clearKeyboardDock(controller, { keepFocusLayout = false } = {}) 
 
   controller._keyboardDocked = false;
   controller._keyboardFrozenTop = null;
+  if (!keepFocusLayout) controller._beforeFocusHeight = 0;
+  controller.rememberRestViewport?.();
   controller.frameEl.classList.remove("is-mobile-keyboard");
   document.body.classList.remove("is-mobile-keyboard-open");
   controller.frameEl.style.removeProperty("transform");

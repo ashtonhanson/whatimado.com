@@ -26,8 +26,8 @@ import {
   syncMobileFocusLift,
   syncMobileReadingMap,
   unpinMobileReadingMap
-} from "./mobile-focus-lift.js?v=20261201-kicker-group11";
-import { clearKeyboardDock, syncMobileKeyboard } from "./mobile-keyboard.js?v=20261222-keyboard1";
+} from "./mobile-focus-lift.js?v=20261230-smooth6";
+import { clearKeyboardDock, syncMobileKeyboard } from "./mobile-keyboard.js?v=20261230-smooth6";
 import { measureCssVarLength } from "../layout/measure-css-var.js";
 
 export class FrameDockController {
@@ -88,6 +88,8 @@ export class FrameDockController {
     /** @type {boolean} */
     this._keyboardDocked = false;
     this._beforeFocusHeight = 0;
+    /** Layout height before the keyboard opened. Kept even if focus arrives after the first keystroke. */
+    this._restViewportHeight = 0;
     this._replyScrollFrame = null;
     /** Frozen frame top (px) while the keyboard is open on a chat sheet. */
     this._keyboardFrozenTop = null;
@@ -124,6 +126,7 @@ export class FrameDockController {
         this.syncMobileKeyboard();
         return;
       }
+      this.rememberRestViewport();
       this.syncMobileKeyboard();
       if (this._keyboardDocked) return;
       this._anchors = null;
@@ -181,6 +184,8 @@ export class FrameDockController {
 
   releaseMobileComposerFocus(onComplete) {
     releaseMobileComposerFocus(this, { onComplete });
+    this._beforeFocusHeight = 0;
+    this.rememberRestViewport();
   }
 
   _syncMobileFocusLift(options) {
@@ -190,6 +195,21 @@ export class FrameDockController {
   /** Pin prompt above the software keyboard via Visual Viewport — no page scroll */
   syncMobileKeyboard() {
     syncMobileKeyboard(this);
+  }
+
+  /** Keep the pre-keyboard layout height while the prompt is idle. */
+  rememberRestViewport() {
+    if (!this._mobileMode) return;
+    if (this._keyboardDocked || document.body.classList.contains("is-mobile-composer-focus")) return;
+    const height = document.documentElement.clientHeight || window.innerHeight;
+    if (height > 0) this._restViewportHeight = height;
+  }
+
+  /** Capture the rest height before the keyboard can shrink the layout. */
+  captureFocusViewport() {
+    if (this._beforeFocusHeight > 0) return;
+    const rest = this._restViewportHeight || document.documentElement.clientHeight || window.innerHeight;
+    if (rest > 0) this._beforeFocusHeight = rest;
   }
 
   _clearKeyboardDock() {
@@ -310,6 +330,7 @@ export class FrameDockController {
         unpinMobileReadingMap();
       }
       this._bindMobileViewportWatch();
+      this.rememberRestViewport();
       requestAnimationFrame(() => {
         document.body.classList.add("is-mobile-shell-ready");
         window.dispatchEvent(new Event("resize"));

@@ -1,4 +1,4 @@
-import { FrameDockController, SNAP } from "../frame-dock.js?v=20261222-keyboard1";
+import { FrameDockController, SNAP } from "../frame-dock.js?v=20261230-smooth6";
 import { FrameBreatheController } from "../frame-breathe.js";
 
 import { buildFrameTemplate } from "../frame/template.js";
@@ -78,6 +78,8 @@ export class WhatimadoFrame extends HTMLElement {
     this._dragRail = null;
     /** @type {HTMLElement|null} */
     this._resourcesFold = null;
+    /** @type {HTMLTextAreaElement|null} */
+    this._autosizeProbe = null;
     /** @type {HTMLButtonElement|null} */
     this._resourcesStickyBtn = null;
     /** @type {HTMLElement|null} */
@@ -88,12 +90,14 @@ export class WhatimadoFrame extends HTMLElement {
     /** @type {boolean} */
     this._submittingComposer = false;
 
+    this._onComposerPointerDown = () => {
+      if (this._dock?.mobileMode) this._dock.captureFocusViewport?.();
+    };
     this._onComposerFocus = () => {
+      this._composerInput?.classList.add("is-focused");
       this._pausePlaceholderCycle();
       if (this._dock?.mobileMode) {
-        if (!document.body.classList.contains("is-mobile-composer-focus")) {
-          this._dock._beforeFocusHeight = document.documentElement.clientHeight || window.innerHeight;
-        }
+        this._dock.captureFocusViewport?.();
         this._dock.cancelMobileComposerFocusRelease?.();
         window.scrollTo(0, 0);
         document.body.classList.add("is-mobile-composer-focus");
@@ -126,6 +130,7 @@ export class WhatimadoFrame extends HTMLElement {
       if (next instanceof Element && next.closest(".whatimado-frame__composer-send")) {
         return;
       }
+      this._composerInput?.classList.remove("is-focused");
       if (this._submittingComposer) return;
       if (this._dock?.mobileMode) {
         this._dock.releaseMobileComposerFocus?.();
@@ -138,6 +143,7 @@ export class WhatimadoFrame extends HTMLElement {
       this._maybeResumePlaceholderCycle();
     };
     this._onComposerInput = () => this._onComposerInputChange();
+    this._onComposerViewportResize = () => this._autosizeComposer();
     this._onTaskFocus = (event) => {
       if (!this._dock?.mobileMode || !event.target.matches(".v2-mission-chat__input")) return;
       if (event.type === "focusin") {
@@ -167,9 +173,12 @@ export class WhatimadoFrame extends HTMLElement {
     this._observeBody();
     this._composerForm?.addEventListener("submit", this._onSubmit);
     this._composerInput?.addEventListener("keydown", this._onKeydown);
+    this._composerInput?.addEventListener("pointerdown", this._onComposerPointerDown);
     this._composerInput?.addEventListener("focus", this._onComposerFocus);
     this._composerInput?.addEventListener("blur", this._onComposerBlur);
     this._composerInput?.addEventListener("input", this._onComposerInput);
+    window.addEventListener("resize", this._onComposerViewportResize);
+    window.visualViewport?.addEventListener("resize", this._onComposerViewportResize);
     this._body?.addEventListener("focusin", this._onTaskFocus);
     this._body?.addEventListener("focusout", this._onTaskFocus);
     this._body?.addEventListener("scroll", this._onBodyScroll, { passive: true });
@@ -191,9 +200,12 @@ export class WhatimadoFrame extends HTMLElement {
     this._resizeObserver?.disconnect();
     this._composerForm?.removeEventListener("submit", this._onSubmit);
     this._composerInput?.removeEventListener("keydown", this._onKeydown);
+    this._composerInput?.removeEventListener("pointerdown", this._onComposerPointerDown);
     this._composerInput?.removeEventListener("focus", this._onComposerFocus);
     this._composerInput?.removeEventListener("blur", this._onComposerBlur);
     this._composerInput?.removeEventListener("input", this._onComposerInput);
+    window.removeEventListener("resize", this._onComposerViewportResize);
+    window.visualViewport?.removeEventListener("resize", this._onComposerViewportResize);
     this._body?.removeEventListener("focusin", this._onTaskFocus);
     this._body?.removeEventListener("focusout", this._onTaskFocus);
     this._sendBtn?.removeEventListener("pointerdown", this._onSendPointerDown);
@@ -206,6 +218,8 @@ export class WhatimadoFrame extends HTMLElement {
     this._body?.removeEventListener("touchend", this._onTouchEnd);
     this._body?.removeEventListener("touchcancel", this._onTouchEnd);
     this._dragRail?.removeEventListener("pointerdown", this._onDragPointerDown);
+    this._autosizeProbe?.remove();
+    this._autosizeProbe = null;
     this.removeEventListener("pointermove", this._onDragPointerMove);
     this.removeEventListener("pointerup", this._onDragPointerUp);
     this.removeEventListener("pointercancel", this._onDragPointerUp);
@@ -861,6 +875,8 @@ export class WhatimadoFrame extends HTMLElement {
     this._autosizeComposer();
     if (this._dock?.mobileMode && document.activeElement === this._composerInput) {
       // Android can resume the IME on an already focused textarea without another focus event.
+      this._dock.captureFocusViewport?.();
+      this._composerInput?.classList.add("is-focused");
       document.body.classList.add("is-mobile-composer-focus");
       this._relockMobileTypingScroll();
       requestAnimationFrame(() => this._relockMobileTypingScroll());
@@ -885,24 +901,52 @@ export class WhatimadoFrame extends HTMLElement {
     this._dock?.syncMobileKeyboard();
   }
 
-  /** Grow the prompt textarea with content — expands downward line by line. */
+  _ensureAutosizeProbe() {
+    const el = this._composerInput;
+    if (!el) return null;
+    if (this._autosizeProbe?.isConnected) return this._autosizeProbe;
+    const probe = /** @type {HTMLTextAreaElement} */ (el.cloneNode(false));
+    probe.removeAttribute("id");
+    probe.setAttribute("aria-hidden", "true");
+    probe.tabIndex = -1;
+    probe.disabled = true;
+    probe.style.cssText =
+      "position:absolute;left:0;top:0;visibility:hidden;pointer-events:none;height:0;min-height:0;max-height:none;overflow:hidden;resize:none;";
+    (el.parentElement || this).appendChild(probe);
+    this._autosizeProbe = probe;
+    return probe;
+  }
+
+  /** Grow the prompt textarea with content — measure off-screen so typing never flashes. */
   _autosizeComposer() {
     const el = this._composerInput;
-    if (!el) return;
+    const probe = this._ensureAutosizeProbe();
+    if (!el || !probe) return;
 
-    el.style.height = "auto";
     const styles = window.getComputedStyle(el);
     const maxH = Number.parseFloat(styles.maxHeight);
-    // scrollHeight includes padding, but not the border of a border-box input.
-    const border = this._dock?.mobileMode && styles.boxSizing === "border-box" ? el.offsetHeight - el.clientHeight : 0;
-    const next = el.scrollHeight + border;
-    if (Number.isFinite(maxH) && maxH > 0) {
-      el.style.height = `${Math.min(next, maxH)}px`;
-      el.style.overflowY = next > maxH ? "auto" : "hidden";
-    } else {
-      el.style.height = `${next}px`;
-      el.style.overflowY = "hidden";
-    }
+    const minH = Number.parseFloat(styles.minHeight) || 40;
+    probe.style.width = `${el.clientWidth}px`;
+    probe.style.font = styles.font;
+    probe.style.letterSpacing = styles.letterSpacing;
+    probe.style.lineHeight = styles.lineHeight;
+    probe.style.padding = styles.padding;
+    probe.style.border = styles.border;
+    probe.style.boxSizing = styles.boxSizing;
+    probe.style.whiteSpace = styles.whiteSpace;
+    probe.value = el.value;
+    probe.style.height = "0px";
+    const probeStyles = window.getComputedStyle(probe);
+    const border =
+      styles.boxSizing === "border-box"
+        ? (Number.parseFloat(probeStyles.borderTopWidth) || 0) +
+          (Number.parseFloat(probeStyles.borderBottomWidth) || 0)
+        : 0;
+    const next = Math.max(minH, probe.scrollHeight + border);
+    const capped = Number.isFinite(maxH) && maxH > 0 ? Math.min(next, maxH) : next;
+    const painted = `${capped}px`;
+    if (el.style.height !== painted) el.style.height = painted;
+    el.style.overflowY = Number.isFinite(maxH) && next > maxH ? "auto" : "hidden";
   }
 
   _advancePlaceholder() {

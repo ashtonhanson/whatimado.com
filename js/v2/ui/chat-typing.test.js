@@ -7,6 +7,9 @@ test("Android layout resize opens the keyboard dock without subtracting the keyb
   assert.deepEqual(resized, { top: 0, bottom: 428, inset: 0, open: true });
   assert.deepEqual(typingViewport(428, null, 892), resized);
   assert.equal(typingViewport(892, { height: 892 }, 892).open, false);
+  /* A missing focus height must not hide the keyboard after the layout shrinks. */
+  assert.equal(typingViewport(428, { height: 428, offsetTop: 0 }, 0).open, false);
+  assert.equal(typingViewport(428, { height: 428, offsetTop: 0 }, 844).open, true);
 });
 
 test("visual-only resize accounts for Safari panning and keyboard overlays", () => {

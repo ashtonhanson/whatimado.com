@@ -259,12 +259,19 @@ export function syncMobileReadingMap(controller) {
     return;
   }
 
+  const actualTop = controller.frameEl.getBoundingClientRect().top;
+  const pinnedTop = Number(map.dataset.pinFrameTop || 0);
+  const frameMoved = pinnedTop > 0 && Math.abs(actualTop - pinnedTop) >= 8;
+  const keyboardOpen = document.body.classList.contains("is-mobile-keyboard-open");
   /*
-   * Composer focus / keyboard: keep the pinned band and camera as they were.
-   * Re-measuring against a keyboard-shrunk visual viewport was scaling the map
-   * up into the menu bar and jumping the sheet.
+   * Keyboard: keep the pinned band and camera. Composer focus alone should not
+   * freeze a stale pin after the sheet has moved.
    */
-  if (map.dataset.readingPinned === "1" && isMobileMapCameraFrozen()) {
+  if (map.dataset.readingPinned === "1" && keyboardOpen) {
+    cancelPendingMapFit();
+    return;
+  }
+  if (map.dataset.readingPinned === "1" && isMobileMapCameraFrozen() && !frameMoved) {
     cancelPendingMapFit();
     return;
   }
@@ -275,7 +282,6 @@ export function syncMobileReadingMap(controller) {
   const readingTop = anchors?.readingTop ?? anchors?.collapsedTop;
   const readingFrameTop =
     typeof readingTop === "number" ? controller._mobileFrameScreenTop(readingTop) : NaN;
-  const actualTop = controller.frameEl.getBoundingClientRect().top;
   /* Sheet above the 3/4 line (covering the map): leave pin and camera alone. */
   if (Number.isFinite(readingFrameTop) && actualTop < readingFrameTop - 8) {
     cancelPendingMapFit();
@@ -302,7 +308,12 @@ export function syncMobileReadingMap(controller) {
   });
   map.dataset.readingPinned = "1";
   delete map.dataset.focusPinned;
-  if (controller._fitSheetMap || map.dataset.sceneFit !== "1") fitPinnedMap(map);
+  const nextSvgH = Math.round(atBottom ? pinH : readingSvgH);
+  const prevPinH = Number(map.dataset.pinH || 0);
+  const bandChanged = prevPinH > 0 && Math.abs(nextSvgH - prevPinH) >= 6;
+  if (controller._fitSheetMap || map.dataset.sceneFit !== "1" || bandChanged || frameMoved) {
+    fitPinnedMap(map);
+  }
 }
 
 export function unpinMobileReadingMap() {
@@ -385,6 +396,7 @@ export function syncMobileFocusLift(controller) {
     document.body.style.setProperty("--v2-mobile-focus-prompt-top", `${frameRect.top}px`);
     document.documentElement.style.setProperty("--v2-mobile-focus-lift", "0px");
     document.documentElement.style.setProperty("--v2-mobile-focus-kicker-shift", "0px");
+    if (controller._mobileChatSheet) syncMobileReadingMap(controller);
     return;
   }
 
