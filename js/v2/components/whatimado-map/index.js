@@ -40,6 +40,7 @@ import {
   clearTitlesOffNodes,
   keepRoadmapTitlesNearNodes,
   missionNumberLabel,
+  nodeObstacleBoxes,
   pinBesideTitlesRight,
   pinSpokeTitles,
   pinTaskTitlesRight,
@@ -48,7 +49,7 @@ import {
   separateRoadmapTitles,
   trailNodeIds,
   wrapMapLabel
-} from "../../map/callouts.js?v=20261231-titles1";
+} from "../../map/callouts.js?v=20270101-frames1";
 import { segmentVerticalSpines } from "../../map/spines.js";
 import {
   clientToSvg,
@@ -3954,12 +3955,14 @@ export class WhatimadoMap extends HTMLElement {
           .map((el) => el.getBoundingClientRect())
           .filter((box) => box.width > 1 && box.height > 1)
           .map((box) => ({ left: box.left, top: box.top, w: box.width, h: box.height }));
-        separateRoadmapTitles(items, TITLE_GAP_PX, goalBoxes);
+        const titleObstacles = [...goalBoxes, ...nodeObstacleBoxes(dots)];
+        separateRoadmapTitles(items, TITLE_GAP_PX, titleObstacles);
         pinBesideTitlesRight(items, TITLE_GAP_PX);
         clearTitlesOffNodes(items, dots, TITLE_GAP_PX);
-        separateRoadmapTitles(items, TITLE_GAP_PX, goalBoxes);
+        separateRoadmapTitles(items, TITLE_GAP_PX, titleObstacles);
         pinBesideTitlesRight(items, TITLE_GAP_PX);
         clearTitlesOffNodes(items, dots, TITLE_GAP_PX);
+        separateRoadmapTitles(items, TITLE_GAP_PX, titleObstacles);
         const titlesOverlap = crowdedPairs(items).length > 0;
         const titlesHitNodes = items.some((item) => {
           if (!shown(item)) return false;
@@ -4011,6 +4014,13 @@ export class WhatimadoMap extends HTMLElement {
       if (!openHome) {
         pinBesideTitlesRight(items, TITLE_GAP_PX);
         clearTitlesOffNodes(items, dots, TITLE_GAP_PX);
+        const goalBoxes = [...layer.querySelectorAll(".whatimado-map__goal-title, .whatimado-map__goal-income")]
+          .map((el) => el.getBoundingClientRect())
+          .filter((box) => box.width > 1 && box.height > 1)
+          .map((box) => ({ left: box.left, top: box.top, w: box.width, h: box.height }));
+        separateRoadmapTitles(items, TITLE_GAP_PX, [...goalBoxes, ...nodeObstacleBoxes(dots)]);
+        clearTitlesOffNodes(items, dots, TITLE_GAP_PX);
+        separateRoadmapTitles(items, TITLE_GAP_PX, [...goalBoxes, ...nodeObstacleBoxes(dots)]);
       }
       this._writeCallouts(items);
       this._calloutZoom = this._zoom;

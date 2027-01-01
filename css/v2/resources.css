@@ -165,8 +165,8 @@ body.v2-app .v2-resources-title {
   justify-content: center;
   gap: 0.3rem;
   box-sizing: border-box;
-  border: 1px solid rgba(110, 185, 232, 0.35);
-  border-radius: 999px;
+  border: none;
+  border-radius: 0;
   background: transparent;
   color: var(--v2-text);
   font: inherit;
@@ -175,7 +175,7 @@ body.v2-app .v2-resources-title {
   padding: 0.48rem 0.9rem 0.42rem;
   cursor: pointer;
   box-shadow: none;
-  transition: background 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease, color 0.2s ease;
+  transition: color 0.15s ease, text-shadow 0.15s ease;
 }
 
 .v2-resource-action svg,
@@ -206,9 +206,11 @@ body.v2-app .v2-resources-title {
   .v2-draft-open:hover,
   .v2-drafts-open:hover,
   .v2-next-path__open:hover {
-    background: rgba(110, 185, 232, 0.12);
-    border-color: var(--v2-teal);
-    box-shadow: 0 0 12px rgba(110, 185, 232, 0.18);
+    background: transparent;
+    border-color: transparent;
+    box-shadow: none;
+    color: var(--v2-text);
+    text-shadow: 0 0 12px rgba(143, 208, 255, 0.62);
   }
 }
 
@@ -229,11 +231,12 @@ body.v2-app .v2-resources-title {
 }
 
 .v2-resource-action.is-open {
-  background: rgba(245, 213, 71, 0.16);
-  border-color: var(--v2-yellow);
-  color: var(--v2-yellow);
+  background: transparent;
+  border-color: transparent;
+  color: var(--v2-neon-sky);
   font-weight: 600;
-  box-shadow: 0 0 14px rgba(245, 213, 71, 0.22);
+  box-shadow: none;
+  text-shadow: 0 0 14px rgba(143, 208, 255, 0.78);
 }
 
 .v2-resource-panel {

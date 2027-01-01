@@ -727,8 +727,20 @@ export function separateRoadmapTitles(items, gap = 8, fixed = []) {
   }
   visible.forEach((item, index) => {
     /* Wide overview titles need more than a couple of pixels to clear the next column. */
-    const maxMove = Math.max(pad * 3, item.h * 3.4, Math.min(item.w * 0.45, 36));
+    const maxMove = Math.max(pad * 8, item.h * 6, Math.min(item.w, 96));
     item.left = Math.min(origin[index].left + maxMove, Math.max(origin[index].left - maxMove, item.left));
     item.top = Math.min(origin[index].top + maxMove, Math.max(origin[index].top - maxMove, item.top));
+  });
+}
+
+/**
+ * Node circles as fixed boxes so a title separation pass can walk around the dots.
+ * @param {Array<{ nx: number, ny: number, nr?: number }>} dots
+ * @returns {Array<{ left: number, top: number, w: number, h: number }>}
+ */
+export function nodeObstacleBoxes(dots, pad = 3) {
+  return dots.map((dot) => {
+    const r = (dot.nr || 6) + pad;
+    return { left: dot.nx - r, top: dot.ny - r, w: r * 2, h: r * 2 };
   });
 }

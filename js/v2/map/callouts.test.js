@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { clearTitlesOffNodes, keepRoadmapTitlesNearNodes, pinBesideTitlesRight, pinTaskTitlesRight, placeTitlesAbove, placeTitlesRoadmapStyle, separateHomeTitles, separateRoadmapTitles, trailNodeIds } from "./callouts.js";
+import { clearTitlesOffNodes, keepRoadmapTitlesNearNodes, nodeObstacleBoxes, pinBesideTitlesRight, pinTaskTitlesRight, placeTitlesAbove, placeTitlesRoadmapStyle, separateHomeTitles, separateRoadmapTitles, trailNodeIds } from "./callouts.js";
 
 test("landing titles never overlap, even through the idle float", () => {
   const dot = (nx, ny) => ({ nx, ny, nr: 6 });
@@ -181,6 +181,22 @@ test("titles move off neighboring nodes", () => {
     }
   }
   assert.equal(items[1].side, "right");
+});
+
+test("titles that still overlap after leaving a node are pulled apart", () => {
+  const items = [
+    { nx: 80, ny: 40, nr: 6, left: 50, top: 18, w: 70, h: 16 },
+    { nx: 96, ny: 52, nr: 6, left: 58, top: 24, w: 70, h: 16 }
+  ];
+  const dots = [
+    { nx: 80, ny: 40, nr: 6 },
+    { nx: 96, ny: 52, nr: 6 }
+  ];
+  separateRoadmapTitles(items, 8, nodeObstacleBoxes(dots));
+  const [a, b] = items;
+  const overlapX = Math.min(a.left + a.w, b.left + b.w) - Math.max(a.left, b.left);
+  const overlapY = Math.min(a.top + a.h, b.top + b.h) - Math.max(a.top, b.top);
+  assert.ok(overlapX <= 0 || overlapY <= 0);
 });
 
 test("roadmap titles that sit too close are given the same pad", () => {

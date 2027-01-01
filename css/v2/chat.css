@@ -500,3 +500,210 @@ body.v2-app .v2-path-card__meta {
   color: var(--v2-text-muted, #9aa8a6);
   font-size: 0.82rem;
 }
+
+/*
+ * Chat frames stay on the system's replies.
+ * Buttons, titles, and choice sections highlight like the left toolbar: glowing text, no outline.
+ */
+whatimado-frame .v2-path-card,
+whatimado-frame .v2-path-card:hover,
+whatimado-frame .v2-path-card.is-selected,
+whatimado-frame .v2-selection,
+whatimado-frame .v2-confirm-gate,
+whatimado-frame .v2-map-focus,
+whatimado-frame .v2-continuations,
+whatimado-frame .v2-possibilities__title,
+whatimado-frame .v2-mission-done-acc__bar,
+whatimado-frame .v2-resources-acc__trigger,
+whatimado-frame .v2-intake-chip,
+whatimado-frame .v2-path-card__action,
+whatimado-frame .v2-path-toolbar__btn,
+whatimado-frame .v2-confirm-gate__btn,
+whatimado-frame .v2-intake-chips__done,
+whatimado-frame .v2-mission-action:not(.v2-circle-back__close),
+whatimado-frame .v2-resource-action,
+whatimado-frame .v2-resource-copy,
+whatimado-frame .v2-mission-chat__send,
+whatimado-frame .v2-circle-back-toggle,
+whatimado-frame .v2-difficulty,
+whatimado-frame .v2-difficulty-offer button,
+whatimado-frame .v2-timeline-continue button,
+whatimado-frame .v2-drafts-open,
+whatimado-frame .v2-next-path__open,
+whatimado-frame .v2-mission-action,
+whatimado-frame .v2-mission__controls > .v2-mission__ctrl,
+whatimado-frame .v2-mission__controls > .v2-draft-open.v2-mission__ctrl,
+whatimado-frame .v2-mission__controls > .v2-mission-action.v2-mission__ctrl,
+whatimado-frame .v2-mission__controls > .v2-mission-chat-open.v2-mission__ctrl,
+whatimado-frame .v2-mission__foot > .v2-mission__return,
+whatimado-frame .v2-draft-open,
+whatimado-frame .v2-mission-chat-open,
+whatimado-frame .v2-map-focus__actions button,
+whatimado-frame .v2-continuations button,
+whatimado-frame #missions-save-map.v2-mission-action--bubble-prompt,
+whatimado-frame #drafts-open.v2-mission-action--bubble-prompt,
+whatimado-frame .v2-missions__actions > .v2-mission-action--bubble-prompt {
+  border: none;
+  background: transparent;
+  box-shadow: none;
+  outline: none;
+}
+
+whatimado-frame .v2-path-card,
+whatimado-frame .v2-path-card:hover,
+whatimado-frame .v2-path-card.is-selected {
+  animation: none;
+  transform: none;
+  padding-left: 0.15rem;
+  padding-right: 0.15rem;
+}
+
+whatimado-frame .v2-path-card::after,
+whatimado-frame .v2-path-card:hover::after {
+  opacity: 0;
+  animation: none;
+  box-shadow: none;
+}
+
+whatimado-frame .v2-path-card h3,
+whatimado-frame .v2-selection__title,
+whatimado-frame .v2-mission-done-acc__title,
+whatimado-frame .v2-possibilities__title,
+whatimado-frame .v2-resources-acc__trigger,
+whatimado-frame .v2-intake-chip,
+whatimado-frame .v2-path-card__action,
+whatimado-frame .v2-path-toolbar__btn,
+whatimado-frame .v2-confirm-gate__btn,
+whatimado-frame .v2-intake-chips__done,
+whatimado-frame .v2-mission-action:not(.v2-circle-back__close),
+whatimado-frame .v2-resource-action,
+whatimado-frame .v2-resource-copy,
+whatimado-frame .v2-mission-chat__send,
+whatimado-frame .v2-circle-back-toggle,
+whatimado-frame .v2-difficulty,
+whatimado-frame .v2-difficulty-offer button,
+whatimado-frame .v2-timeline-continue button,
+whatimado-frame .v2-drafts-open,
+whatimado-frame .v2-next-path__open,
+whatimado-frame .v2-mission-action,
+whatimado-frame .v2-mission__controls > .v2-mission__ctrl,
+whatimado-frame .v2-draft-open,
+whatimado-frame .v2-mission-chat-open,
+whatimado-frame .v2-map-focus__actions button,
+whatimado-frame .v2-continuations button,
+whatimado-frame #missions-save-map,
+whatimado-frame #drafts-open {
+  transition: color 0.15s ease, text-shadow 0.15s ease;
+}
+
+whatimado-frame .v2-path-card:hover h3,
+whatimado-frame .v2-path-card:focus-visible h3,
+whatimado-frame .v2-resources-acc__trigger:hover,
+whatimado-frame .v2-resources-acc__trigger:focus-visible,
+whatimado-frame .v2-intake-chip:hover:not(:disabled),
+whatimado-frame .v2-intake-chip:focus-visible,
+whatimado-frame .v2-path-card__action:hover:not(:disabled),
+whatimado-frame .v2-path-card__action:focus-visible,
+whatimado-frame .v2-path-toolbar__btn:hover:not(:disabled),
+whatimado-frame .v2-path-toolbar__btn:focus-visible,
+whatimado-frame .v2-confirm-gate__btn:hover:not(:disabled),
+whatimado-frame .v2-confirm-gate__btn:focus-visible,
+whatimado-frame .v2-intake-chips__done:hover:not(:disabled),
+whatimado-frame .v2-intake-chips__done:focus-visible,
+whatimado-frame .v2-mission-action:hover:not(:disabled),
+whatimado-frame .v2-mission-action:focus-visible,
+whatimado-frame .v2-mission__controls > .v2-mission__ctrl:hover:not(:disabled),
+whatimado-frame .v2-mission__controls > .v2-mission__ctrl:focus-visible,
+whatimado-frame .v2-draft-open:hover,
+whatimado-frame .v2-draft-open:focus-visible,
+whatimado-frame .v2-mission-chat-open:hover,
+whatimado-frame .v2-mission-chat-open:focus-visible,
+whatimado-frame .v2-mission-done-acc__toggle:hover .v2-mission-done-acc__title,
+whatimado-frame .v2-mission-done-acc__toggle:focus-visible .v2-mission-done-acc__title,
+whatimado-frame .v2-map-focus__actions button:hover,
+whatimado-frame .v2-continuations button:hover,
+whatimado-frame #missions-save-map.v2-mission-action--bubble-prompt:hover,
+whatimado-frame #drafts-open.v2-mission-action--bubble-prompt:hover {
+  color: var(--v2-text);
+  text-shadow: 0 0 12px rgba(143, 208, 255, 0.62);
+  border: none;
+  background: transparent;
+  box-shadow: none;
+}
+
+whatimado-frame .v2-path-card.is-selected h3,
+whatimado-frame .v2-selection__title,
+whatimado-frame .v2-intake-chip[aria-pressed="true"],
+whatimado-frame #mission-stages .v2-mission.is-open-context:not(.is-done) .v2-mission-done-acc__title,
+whatimado-frame #mission-stages:not(:has(.v2-mission.is-open-context:not(.is-done))) .v2-mission.is-focused:not(.is-done) .v2-mission-done-acc__title {
+  color: var(--v2-neon-sky);
+  text-shadow: 0 0 14px rgba(143, 208, 255, 0.78);
+}
+
+whatimado-frame #mission-stages .v2-mission.is-open-context:not(.is-done) .v2-mission-done-acc__bar,
+whatimado-frame #mission-stages:not(:has(.v2-mission.is-open-context:not(.is-done))) .v2-mission.is-focused:not(.is-done) .v2-mission-done-acc__bar {
+  border: none;
+  box-shadow: none;
+  background: transparent;
+}
+
+whatimado-frame .v2-intake-chip[aria-pressed="true"] {
+  background: transparent;
+}
+
+whatimado-frame .v2-intake-chips__done:disabled {
+  color: var(--v2-text-muted);
+  text-shadow: none;
+  background: transparent;
+}
+
+whatimado-frame .v2-path-cards:not(.is-choosing) .v2-path-card.is-open-context,
+whatimado-frame #selection-panel.is-open-context,
+whatimado-frame .v2-path-card.is-open-context,
+whatimado-frame .v2-selection.is-open-context {
+  border: none;
+  background: transparent;
+  box-shadow: none;
+  outline: none;
+}
+
+whatimado-frame .v2-path-card__glow {
+  display: none;
+}
+
+whatimado-frame .v2-msg--user {
+  border: none;
+  box-shadow: none;
+}
+
+whatimado-frame .v2-mission__badge,
+whatimado-frame .v2-circle-back__badge {
+  border: none;
+  background: transparent;
+  box-shadow: none;
+  padding-left: 0;
+  padding-right: 0;
+}
+
+whatimado-frame .v2-mission__badge--now {
+  color: var(--v2-neon-sky);
+  text-shadow: 0 0 14px rgba(143, 208, 255, 0.78);
+}
+
+whatimado-frame .v2-msg--advisor {
+  border: 1px solid var(--v2-border);
+  background: transparent;
+  box-shadow: none;
+}
+
+@media (max-width: 900px) {
+  whatimado-frame .v2-path-cards:not(.is-choosing) .v2-path-card.is-open-context,
+  whatimado-frame #selection-panel.is-open-context,
+  whatimado-frame .v2-path-card.is-open-context,
+  whatimado-frame .v2-selection.is-open-context {
+    border: none;
+    background: transparent;
+    box-shadow: none;
+    outline: none;
+  }
+}
