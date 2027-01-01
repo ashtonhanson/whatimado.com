@@ -37,8 +37,10 @@ import {
   trimLineToNodeEdges
 } from "../../map/geometry.js";
 import {
+  clearTitlesOffNodes,
   keepRoadmapTitlesNearNodes,
   missionNumberLabel,
+  pinBesideTitlesRight,
   pinSpokeTitles,
   pinTaskTitlesRight,
   placeTitlesRoadmapStyle,
@@ -46,7 +48,7 @@ import {
   separateRoadmapTitles,
   trailNodeIds,
   wrapMapLabel
-} from "../../map/callouts.js?v=20261230-scale1";
+} from "../../map/callouts.js?v=20261231-titles1";
 import { segmentVerticalSpines } from "../../map/spines.js";
 import {
   clientToSvg,
@@ -91,11 +93,11 @@ const HOME_TITLE_GAP_PX = 8;
 const KICKER_SCALE = 0.8;
 const KICKER_GAP_PX = 3;
 /** Unscaled dot diameter the home sample paints on a phone. */
-const MOBILE_HOME_DOT_PX = 15.6;
+const MOBILE_HOME_DOT_PX = 12.48;
 /** Every phone roadmap dot paints at the open mission's size: the home dot at the mission's 0.84 rest scale. */
 const MOBILE_ROADMAP_DOT_PX = MOBILE_HOME_DOT_PX * 0.84;
 /** Desktop chosen-roadmap dots paint near the mobile home-sample size. */
-const DESKTOP_ROADMAP_DOT_PX = 26;
+const DESKTOP_ROADMAP_DOT_PX = 20.8;
 /** Thumb target across a phone roadmap dot at the default scale. Task rows sit about 22px apart. */
 const MOBILE_HIT_PX = 30;
 
@@ -260,14 +262,6 @@ function holdTitlesOnNodes(items) {
  * @param {Array<{ nx: number, ny: number, nr: number }>} nodes
  */
 function clearTitleFromNodes(item, nodes) {
-  if (
-    item.nodeId === "option-settings" ||
-    item.nodeId === "option-analytics" ||
-    item.nodeId === "option-notes" ||
-    item.nodeId === "option-roadmaps" ||
-    item.role === "mission" ||
-    item.kind === "main"
-  ) return;
   for (let pass = 0; pass < 5; pass++) {
     let moved = false;
     for (const node of nodes) {
@@ -3905,7 +3899,6 @@ export class WhatimadoMap extends HTMLElement {
         isOpenHomePhase() ||
         texts.every((text) => (text.closest(".whatimado-map__node")?.getAttribute("data-node-id") || "").startsWith("ghost-"));
       /* Title box height on screen at the default camera; zoom then scales that size. */
-      const phoneMission = mobile && this._liveNodes.some((node) => node.type === "mission");
       const zoom = this._zoom || 1;
       const layoutZoom = mapLayoutZoom();
       /* Home rest is the landing camera. Roadmap rest is the layout zoom, so a tighter fit scales titles with the map. */
@@ -3921,15 +3914,6 @@ export class WhatimadoMap extends HTMLElement {
         if (!items.length) return;
         /* Placement is relative to each dot only, so moving the map never shifts a title. */
         placeTitlesRoadmapStyle(items, null, openHome ? HOME_TITLE_GAP_PX : TITLE_GAP_PX);
-        if (phoneMission) {
-          // Keep alternate titles on the far side of their spine, out of the task column.
-          for (const item of items) {
-            if (!item.group.classList.contains("is-alternate")) continue;
-            item.side = "left";
-            item.left = item.nodeLeft - TITLE_GAP_PX - item.w;
-            item.top = item.ny - item.h / 2;
-          }
-        }
         if (openHome) {
           const space = this._homeTitleSpace();
           /* Mobile + desktop landing: every title stays above its node (nudge sideways only). */
@@ -3971,7 +3955,11 @@ export class WhatimadoMap extends HTMLElement {
           .filter((box) => box.width > 1 && box.height > 1)
           .map((box) => ({ left: box.left, top: box.top, w: box.width, h: box.height }));
         separateRoadmapTitles(items, TITLE_GAP_PX, goalBoxes);
-        pinTaskTitlesRight(items, TITLE_GAP_PX);
+        pinBesideTitlesRight(items, TITLE_GAP_PX);
+        clearTitlesOffNodes(items, dots, TITLE_GAP_PX);
+        separateRoadmapTitles(items, TITLE_GAP_PX, goalBoxes);
+        pinBesideTitlesRight(items, TITLE_GAP_PX);
+        clearTitlesOffNodes(items, dots, TITLE_GAP_PX);
         const titlesOverlap = crowdedPairs(items).length > 0;
         const titlesHitNodes = items.some((item) => {
           if (!shown(item)) return false;
@@ -4020,7 +4008,10 @@ export class WhatimadoMap extends HTMLElement {
           (rank(a) < rank(b) ? a : b).group.classList.add("is-label-crowded");
         }
       }
-      pinTaskTitlesRight(items, TITLE_GAP_PX);
+      if (!openHome) {
+        pinBesideTitlesRight(items, TITLE_GAP_PX);
+        clearTitlesOffNodes(items, dots, TITLE_GAP_PX);
+      }
       this._writeCallouts(items);
       this._calloutZoom = this._zoom;
       this.classList.remove("is-titles-pending");

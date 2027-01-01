@@ -334,14 +334,9 @@ export function placeTitlesRoadmapStyle(items, bounds = null, gap = 5) {
     else rest.push(item);
   }
   placeTitlesAbove(rest, bounds, gap);
-  const pathNodes = items.filter((item) => item.kind === "path" || item.kind === "main");
-  const fanned =
-    pathNodes.length >= 2 &&
-    pathNodes.some((a, index) => pathNodes.some((b, other) => other > index && Math.abs(a.nx - b.nx) > 24));
   for (const item of beside) {
-    const outwardLeft = item.kind === "path" && fanned && you && item.nx < you.nx - 8;
-    item.side = outwardLeft ? "left" : "right";
-    item.left = outwardLeft ? item.nx - (item.nr || 6) - gap - item.w : item.nx + (item.nr || 6) + gap;
+    item.side = "right";
+    item.left = item.nx + (item.nr || 6) + gap;
     item.top = item.ny - item.h / 2;
   }
   const right = beside.filter((item) => item.side === "right");
@@ -568,6 +563,79 @@ export function pinTaskTitlesRight(items, gap = 8) {
     item.side = "right";
     item.left = item.nx + (item.nr || 6) + gap;
     item.top = item.ny - item.h / 2;
+  }
+}
+
+/**
+ * Task titles and unused roadmap titles sit to the right of their own dots.
+ * @param {Array<{ role?: string, kind?: string, side?: string, left: number, top: number, w: number, h: number, nx: number, ny: number, nr?: number, hidden?: boolean }>} items
+ * @param {number} [gap]
+ */
+export function pinBesideTitlesRight(items, gap = 8) {
+  for (const item of items) {
+    if (item.hidden) continue;
+    if (item.role !== "task" && item.kind !== "path") continue;
+    item.side = "right";
+    item.left = item.nx + (item.nr || 6) + gap;
+    item.top = item.ny - item.h / 2;
+  }
+}
+
+/**
+ * Move every visible title off every node, including neighboring dots.
+ * Side titles stay on the right of the blocking node. Titles above lift clear.
+ * @param {Array<{ left: number, top: number, w: number, h: number, nx: number, ny: number, nr?: number, side?: string, role?: string, kind?: string, hidden?: boolean }>} items
+ * @param {Array<{ nx: number, ny: number, nr?: number }>} dots
+ * @param {number} [gap]
+ */
+export function clearTitlesOffNodes(items, dots, gap = 6) {
+  const visible = items.filter((item) => !item.hidden);
+  if (!visible.length || !dots.length) return;
+  const overlaps = (item, dot) => {
+    const r = (dot.nr || 6) + 3;
+    return (
+      item.left < dot.nx + r &&
+      item.left + item.w > dot.nx - r &&
+      item.top < dot.ny + r &&
+      item.top + item.h > dot.ny - r
+    );
+  };
+  for (let pass = 0; pass < 10; pass += 1) {
+    let moved = false;
+    for (const item of visible) {
+      for (const dot of dots) {
+        if (!overlaps(item, dot)) continue;
+        const r = (dot.nr || 6) + 3;
+        if (item.role === "task" || item.kind === "path" || item.side === "right" || item.side === "left") {
+          item.side = "right";
+          const nextLeft = dot.nx + r + gap;
+          if (item.left < nextLeft - 0.5) {
+            item.left = nextLeft;
+            moved = true;
+          }
+          continue;
+        }
+        if (item.side === "below") {
+          const nextTop = dot.ny + r + gap;
+          if (item.top < nextTop - 0.5) {
+            item.top = nextTop;
+            moved = true;
+          }
+          continue;
+        }
+        const nextTop = dot.ny - r - gap - item.h;
+        if (item.top > nextTop + 0.5) {
+          item.top = nextTop;
+          moved = true;
+        }
+        if (overlaps(item, dot)) {
+          if (dot.nx >= item.nx) item.left = Math.min(item.left, dot.nx - r - gap - item.w);
+          else item.left = Math.max(item.left, dot.nx + r + gap);
+          moved = true;
+        }
+      }
+    }
+    if (!moved) break;
   }
 }
 

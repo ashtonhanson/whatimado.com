@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { keepRoadmapTitlesNearNodes, pinTaskTitlesRight, placeTitlesAbove, placeTitlesRoadmapStyle, separateHomeTitles, separateRoadmapTitles, trailNodeIds } from "./callouts.js";
+import { clearTitlesOffNodes, keepRoadmapTitlesNearNodes, pinBesideTitlesRight, pinTaskTitlesRight, placeTitlesAbove, placeTitlesRoadmapStyle, separateHomeTitles, separateRoadmapTitles, trailNodeIds } from "./callouts.js";
 
 test("landing titles never overlap, even through the idle float", () => {
   const dot = (nx, ny) => ({ nx, ny, nr: 6 });
@@ -140,6 +140,47 @@ test("mission task titles stay to the right of their nodes", () => {
   assert.equal(items[0].side, "right");
   assert.equal(items[0].left, 120 + 6 + 8);
   assert.ok(Math.abs(items[0].top + items[0].h / 2 - 80) < 0.01);
+});
+
+test("unused path titles sit to the right even when the node is left of You", () => {
+  const items = [
+    { kind: "start", nx: 180, ny: 180, nr: 6, w: 28, h: 12, left: 0, top: 0 },
+    { kind: "main", nx: 260, ny: 120, nr: 6, w: 90, h: 16, left: 0, top: 0 },
+    { kind: "path", nx: 120, ny: 168, nr: 6, w: 80, h: 14, left: 0, top: 0 }
+  ];
+  placeTitlesRoadmapStyle(items, { left: 0, right: 400 }, 8);
+  pinBesideTitlesRight(items, 8);
+  const path = items.find((item) => item.kind === "path");
+  assert.equal(path.side, "right");
+  assert.ok(path.left >= path.nx + path.nr);
+});
+
+test("titles move off neighboring nodes", () => {
+  const items = [
+    { kind: "main", nx: 80, ny: 80, nr: 8, w: 70, h: 16, side: "above", left: 45, top: 40 },
+    { kind: "path", nx: 80, ny: 120, nr: 8, w: 70, h: 14, side: "left", left: 2, top: 113 }
+  ];
+  const dots = [
+    { nx: 80, ny: 80, nr: 8 },
+    { nx: 80, ny: 48, nr: 8 },
+    { nx: 80, ny: 120, nr: 8 }
+  ];
+  items[0].top = 40;
+  items[0].left = 45;
+  clearTitlesOffNodes(items, dots, 6);
+  pinBesideTitlesRight(items, 6);
+  clearTitlesOffNodes(items, dots, 6);
+  for (const item of items) {
+    for (const dot of dots) {
+      const hit =
+        item.left < dot.nx + dot.nr &&
+        item.left + item.w > dot.nx - dot.nr &&
+        item.top < dot.ny + dot.nr &&
+        item.top + item.h > dot.ny - dot.nr;
+      assert.equal(hit, false, `${item.kind} title overlaps a node`);
+    }
+  }
+  assert.equal(items[1].side, "right");
 });
 
 test("roadmap titles that sit too close are given the same pad", () => {
