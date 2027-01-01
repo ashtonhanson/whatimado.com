@@ -162,10 +162,10 @@ export function pinSpokeTitles(items, bounds = null) {
   /* Keep YOU + explore titles far enough apart that each word stays its own label. */
   const minGap = 18;
   const gaps = {
-    "option-settings": 8,
-    "option-analytics": 8,
-    "option-notes": 8,
-    "option-roadmaps": 8
+    "option-settings": 4,
+    "option-analytics": 4,
+    "option-notes": 4,
+    "option-roadmaps": 4
   };
   for (const item of items) {
     const gap = gaps[item.nodeId];
@@ -174,7 +174,7 @@ export function pinSpokeTitles(items, bounds = null) {
     item.side = "above";
     const ideal = item.nx - item.w / 2;
     item.left = ideal;
-    item.top = item.ny - nr - gap - item.h + (item.descent || 0);
+    item.top = item.ny - nr - gap - item.h + Math.min(item.descent || 0, 2);
     if (!bounds) continue;
     const clamped = Math.min(Math.max(item.left, bounds.left + edge), bounds.right - edge - item.w);
     /* A small nudge keeps the word on screen. A bigger slide would leave the dot. */
@@ -581,61 +581,155 @@ export function pinBesideTitlesRight(items, gap = 8) {
   }
 }
 
+const NODE_CLEAR_PAD = 2;
+
+function titleHitsNode(item, dot, pad = NODE_CLEAR_PAD) {
+  const r = (dot.nr || 6) + pad;
+  return (
+    item.left < dot.nx + r &&
+    item.left + item.w > dot.nx - r &&
+    item.top < dot.ny + r &&
+    item.top + item.h > dot.ny - r
+  );
+}
+
+function titleHitsAnyNode(item, dots, pad = NODE_CLEAR_PAD) {
+  return dots.some((dot) => titleHitsNode(item, dot, pad));
+}
+
+function preferredTitleSeat(item, gap) {
+  const nr = item.nr || 6;
+  if (item.role === "task" || item.kind === "path" || item.side === "right") {
+    return { side: "right", left: item.nx + nr + gap, top: item.ny - item.h / 2 };
+  }
+  if (item.side === "below") {
+    return { side: "below", left: item.nx - item.w / 2, top: item.ny + nr + gap };
+  }
+  if (item.side === "left") {
+    return { side: "left", left: item.nx - nr - gap - item.w, top: item.ny - item.h / 2 };
+  }
+  return { side: "above", left: item.nx - item.w / 2, top: item.ny - nr - gap - item.h };
+}
+
+function titleDistance(item, left, top) {
+  return Math.hypot(left + item.w / 2 - item.nx, top + item.h / 2 - item.ny);
+}
+
 /**
- * Move every visible title off every node, including neighboring dots.
- * Side titles stay on the right of the blocking node. Titles above lift clear.
+ * Move every visible title off every node, including its own dot and neighbors.
+ * Each title takes the clear seat closest to its own node.
  * @param {Array<{ left: number, top: number, w: number, h: number, nx: number, ny: number, nr?: number, side?: string, role?: string, kind?: string, hidden?: boolean }>} items
  * @param {Array<{ nx: number, ny: number, nr?: number }>} dots
  * @param {number} [gap]
  */
-export function clearTitlesOffNodes(items, dots, gap = 6) {
+export function clearTitlesOffNodes(items, dots, gap = 4) {
   const visible = items.filter((item) => !item.hidden);
   if (!visible.length || !dots.length) return;
-  const overlaps = (item, dot) => {
-    const r = (dot.nr || 6) + 3;
-    return (
-      item.left < dot.nx + r &&
-      item.left + item.w > dot.nx - r &&
-      item.top < dot.ny + r &&
-      item.top + item.h > dot.ny - r
-    );
-  };
-  for (let pass = 0; pass < 10; pass += 1) {
+  const staysRight = (item) => item.role === "task" || item.kind === "path" || item.side === "right";
+  for (let pass = 0; pass < 12; pass += 1) {
     let moved = false;
     for (const item of visible) {
+      if (!titleHitsAnyNode(item, dots)) continue;
+      const preferred = preferredTitleSeat(item, gap);
+      const keepSide = staysRight(item) ? "right" : preferred.side;
+      const candidates = [preferred, { side: keepSide, left: item.left, top: item.top }];
       for (const dot of dots) {
-        if (!overlaps(item, dot)) continue;
-        const r = (dot.nr || 6) + 3;
-        if (item.role === "task" || item.kind === "path" || item.side === "right" || item.side === "left") {
+        if (!titleHitsNode(item, dot) && !titleHitsNode({ ...item, ...preferred }, dot)) continue;
+        const r = (dot.nr || 6) + NODE_CLEAR_PAD;
+        candidates.push(
+          { side: keepSide, left: item.left, top: dot.ny - r - gap - item.h },
+          { side: keepSide, left: item.left, top: dot.ny + r + gap },
+          { side: keepSide, left: dot.nx + r + gap, top: item.top },
+          { side: keepSide, left: dot.nx - r - gap - item.w, top: item.top },
+          { side: keepSide, left: dot.nx + r + gap, top: preferred.top },
+          { side: keepSide, left: preferred.left, top: dot.ny - r - gap - item.h },
+          { side: keepSide, left: preferred.left, top: dot.ny + r + gap }
+        );
+        if (staysRight(item)) {
+          candidates.push(
+            { side: "right", left: item.nx + (item.nr || 6) + gap, top: dot.ny - r - gap - item.h },
+            { side: "right", left: item.nx + (item.nr || 6) + gap, top: dot.ny + r + gap },
+            { side: "right", left: dot.nx + r + gap, top: item.ny - item.h / 2 }
+          );
+        }
+      }
+      let best = null;
+      let bestScore = Infinity;
+      for (const cand of candidates) {
+        const probe = { ...item, left: cand.left, top: cand.top };
+        if (titleHitsAnyNode(probe, dots)) continue;
+        if (staysRight(item) && cand.left + 0.5 < item.nx) continue;
+        const score = titleDistance(item, cand.left, cand.top);
+        if (score < bestScore) {
+          bestScore = score;
+          best = cand;
+        }
+      }
+      if (!best) {
+        const blocker = dots.find((dot) => titleHitsNode(item, dot));
+        if (!blocker) continue;
+        const r = (blocker.nr || 6) + NODE_CLEAR_PAD;
+        if (staysRight(item)) {
           item.side = "right";
-          const nextLeft = dot.nx + r + gap;
-          if (item.left < nextLeft - 0.5) {
-            item.left = nextLeft;
-            moved = true;
-          }
-          continue;
+          item.left = Math.max(item.left, blocker.nx + r + gap);
+        } else if (item.side === "below") {
+          item.top = Math.max(item.top, blocker.ny + r + gap);
+        } else {
+          item.top = Math.min(item.top, blocker.ny - r - gap - item.h);
         }
-        if (item.side === "below") {
-          const nextTop = dot.ny + r + gap;
-          if (item.top < nextTop - 0.5) {
-            item.top = nextTop;
-            moved = true;
-          }
-          continue;
-        }
-        const nextTop = dot.ny - r - gap - item.h;
-        if (item.top > nextTop + 0.5) {
-          item.top = nextTop;
-          moved = true;
-        }
-        if (overlaps(item, dot)) {
-          if (dot.nx >= item.nx) item.left = Math.min(item.left, dot.nx - r - gap - item.w);
-          else item.left = Math.max(item.left, dot.nx + r + gap);
-          moved = true;
-        }
+        moved = true;
+        continue;
+      }
+      if (Math.abs(item.left - best.left) > 0.4 || Math.abs(item.top - best.top) > 0.4) {
+        item.left = best.left;
+        item.top = best.top;
+        if (best.side) item.side = best.side;
+        moved = true;
       }
     }
     if (!moved) break;
+  }
+}
+
+/**
+ * Pull each title back toward its own node after collision passes, as long as
+ * the closer seat stays clear of nodes and other titles.
+ * @param {Array<{ left: number, top: number, w: number, h: number, nx: number, ny: number, nr?: number, side?: string, role?: string, kind?: string, hidden?: boolean }>} items
+ * @param {Array<{ nx: number, ny: number, nr?: number }>} dots
+ * @param {number} [gap]
+ */
+export function snapTitlesTowardNodes(items, dots, gap = 4) {
+  const visible = items.filter((item) => !item.hidden);
+  const boxesOverlap = (a, b) =>
+    a.left < b.left + b.w && a.left + a.w > b.left && a.top < b.top + b.h && a.top + a.h > b.top;
+  for (const item of visible) {
+    const preferred = preferredTitleSeat(item, gap);
+    const trySeat = (left, top, side) => {
+      const probe = { ...item, left, top };
+      if (titleHitsAnyNode(probe, dots)) return false;
+      if (visible.some((other) => other !== item && boxesOverlap(probe, other))) return false;
+      item.left = left;
+      item.top = top;
+      if (side) item.side = side;
+      return true;
+    };
+    if (trySeat(preferred.left, preferred.top, preferred.side)) continue;
+    let best = { left: item.left, top: item.top, dist: titleDistance(item, item.left, item.top) };
+    for (let step = 1; step <= 12; step += 1) {
+      const t = step / 12;
+      const left = item.left + (preferred.left - item.left) * t;
+      const top = item.top + (preferred.top - item.top) * t;
+      const probe = { ...item, left, top };
+      if (titleHitsAnyNode(probe, dots)) continue;
+      if (visible.some((other) => other !== item && boxesOverlap(probe, other))) continue;
+      const dist = titleDistance(item, left, top);
+      if (dist + 0.4 < best.dist) best = { left, top, dist };
+    }
+    if (best.dist + 0.4 < titleDistance(item, item.left, item.top)) {
+      item.left = best.left;
+      item.top = best.top;
+      item.side = preferred.side;
+    }
   }
 }
 

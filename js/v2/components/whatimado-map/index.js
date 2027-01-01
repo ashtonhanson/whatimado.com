@@ -44,12 +44,13 @@ import {
   pinBesideTitlesRight,
   pinSpokeTitles,
   pinTaskTitlesRight,
+  snapTitlesTowardNodes,
   placeTitlesRoadmapStyle,
   separateHomeTitles,
   separateRoadmapTitles,
   trailNodeIds,
   wrapMapLabel
-} from "../../map/callouts.js?v=20270101-frames1";
+} from "../../map/callouts.js?v=20270101-titles1";
 import { segmentVerticalSpines } from "../../map/spines.js";
 import {
   clientToSvg,
@@ -87,7 +88,7 @@ const EDGE_THICK_SCALE = 2.4;
 /** Painted height of one title line, in screen px, at the default camera. */
 const LABEL_SCREEN_PX = 20;
 /** Screen px between a dot's edge and its title, above or to the right. */
-const TITLE_GAP_PX = 8;
+const TITLE_GAP_PX = 4;
 /* Landing titles need a little air above the dot without floating far off it. */
 const HOME_TITLE_GAP_PX = 8;
 /** "My Paths" over the selected path title, relative to the title size. */
@@ -3963,19 +3964,19 @@ export class WhatimadoMap extends HTMLElement {
         pinBesideTitlesRight(items, TITLE_GAP_PX);
         clearTitlesOffNodes(items, dots, TITLE_GAP_PX);
         separateRoadmapTitles(items, TITLE_GAP_PX, titleObstacles);
+        clearTitlesOffNodes(items, dots, TITLE_GAP_PX);
+        snapTitlesTowardNodes(items, dots, TITLE_GAP_PX);
+        clearTitlesOffNodes(items, dots, TITLE_GAP_PX);
         const titlesOverlap = crowdedPairs(items).length > 0;
         const titlesHitNodes = items.some((item) => {
           if (!shown(item)) return false;
           const box = { left: item.left, right: item.left + item.w, top: item.top, bottom: item.top + item.h };
-          return dots.some((dot) => {
-            if (Math.hypot(dot.nx - item.nx, dot.ny - item.ny) < 1) return false;
-            return screenBoxesOverlap(box, {
-              left: dot.nx - dot.nr,
-              right: dot.nx + dot.nr,
-              top: dot.ny - dot.nr,
-              bottom: dot.ny + dot.nr
-            }, 1);
-          });
+          return dots.some((dot) => screenBoxesOverlap(box, {
+            left: dot.nx - dot.nr,
+            right: dot.nx + dot.nr,
+            top: dot.ny - dot.nr,
+            bottom: dot.ny + dot.nr
+          }, 1));
         });
         if (!kickerDisplaced(items) && !titlesOverlap && !titlesHitNodes) break;
         /* Keep the default size readable. Zoomed out, the floor follows the map so titles can keep shrinking. */
@@ -4020,7 +4021,8 @@ export class WhatimadoMap extends HTMLElement {
           .map((box) => ({ left: box.left, top: box.top, w: box.width, h: box.height }));
         separateRoadmapTitles(items, TITLE_GAP_PX, [...goalBoxes, ...nodeObstacleBoxes(dots)]);
         clearTitlesOffNodes(items, dots, TITLE_GAP_PX);
-        separateRoadmapTitles(items, TITLE_GAP_PX, [...goalBoxes, ...nodeObstacleBoxes(dots)]);
+        snapTitlesTowardNodes(items, dots, TITLE_GAP_PX);
+        clearTitlesOffNodes(items, dots, TITLE_GAP_PX);
       }
       this._writeCallouts(items);
       this._calloutZoom = this._zoom;

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { clearTitlesOffNodes, keepRoadmapTitlesNearNodes, nodeObstacleBoxes, pinBesideTitlesRight, pinTaskTitlesRight, placeTitlesAbove, placeTitlesRoadmapStyle, separateHomeTitles, separateRoadmapTitles, trailNodeIds } from "./callouts.js";
+import { clearTitlesOffNodes, keepRoadmapTitlesNearNodes, nodeObstacleBoxes, pinBesideTitlesRight, pinTaskTitlesRight, placeTitlesAbove, placeTitlesRoadmapStyle, separateHomeTitles, separateRoadmapTitles, snapTitlesTowardNodes, trailNodeIds } from "./callouts.js";
 
 test("landing titles never overlap, even through the idle float", () => {
   const dot = (nx, ny) => ({ nx, ny, nr: 6 });
@@ -197,6 +197,33 @@ test("titles that still overlap after leaving a node are pulled apart", () => {
   const overlapX = Math.min(a.left + a.w, b.left + b.w) - Math.max(a.left, b.left);
   const overlapY = Math.min(a.top + a.h, b.top + b.h) - Math.max(a.top, b.top);
   assert.ok(overlapX <= 0 || overlapY <= 0);
+});
+
+test("a title that covers a neighboring node moves clear and stays near its own node", () => {
+  const items = [
+    { nodeId: "option-notes", kind: "sat", nx: 70, ny: 40, nr: 8, w: 36, h: 14, side: "above", left: 52, top: 14 },
+    { nodeId: "option-roadmaps", kind: "sat", nx: 96, ny: 72, nr: 8, w: 64, h: 14, side: "above", left: 48, top: 34 }
+  ];
+  const dots = [
+    { nx: 70, ny: 40, nr: 8 },
+    { nx: 96, ny: 72, nr: 8 }
+  ];
+  clearTitlesOffNodes(items, dots, 4);
+  snapTitlesTowardNodes(items, dots, 4);
+  clearTitlesOffNodes(items, dots, 4);
+  for (const item of items) {
+    for (const dot of dots) {
+      const hit =
+        item.left < dot.nx + dot.nr &&
+        item.left + item.w > dot.nx - dot.nr &&
+        item.top < dot.ny + dot.nr &&
+        item.top + item.h > dot.ny - dot.nr;
+      assert.equal(hit, false, `${item.nodeId} overlaps a node`);
+    }
+    const cx = item.left + item.w / 2;
+    const cy = item.top + item.h / 2;
+    assert.ok(Math.hypot(cx - item.nx, cy - item.ny) < 48, `${item.nodeId} drifted away from its node`);
+  }
 });
 
 test("roadmap titles that sit too close are given the same pad", () => {
