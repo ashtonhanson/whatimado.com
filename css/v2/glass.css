@@ -1,13 +1,13 @@
 /**
  * Shared frosted glass — sidebars use rail tokens; prompt frame uses lighter frame glass.
- * Soft bevel + flare keep the current look with a sky-blue shine.
+ * Shell edges stay a branded teal line; glow stays on the selected map path.
  */
 .v2-rail--left,
 .v2-rail--right {
   background: var(--v2-glass-bg);
   backdrop-filter: blur(var(--v2-glass-blur)) saturate(var(--v2-glass-saturate));
   -webkit-backdrop-filter: blur(var(--v2-glass-blur)) saturate(var(--v2-glass-saturate));
-  box-shadow: var(--v2-bevel), var(--v2-flare);
+  box-shadow: none;
 }
 
 @media (max-width: 900px) {
@@ -34,15 +34,15 @@ whatimado-frame .whatimado-frame__inner {
   background: color-mix(in srgb, var(--v2-frame-glass-bg) 88%, rgba(110, 185, 232, 0.06));
   backdrop-filter: blur(var(--v2-frame-glass-blur)) saturate(var(--v2-glass-saturate));
   -webkit-backdrop-filter: blur(var(--v2-frame-glass-blur)) saturate(var(--v2-glass-saturate));
-  box-shadow: var(--v2-bevel), var(--v2-flare);
-  border-color: color-mix(in srgb, var(--v2-border) 75%, transparent);
+  box-shadow: none;
+  border-color: var(--v2-border);
 }
 
 whatimado-frame.is-docked .whatimado-frame__inner {
   background: color-mix(in srgb, var(--v2-frame-glass-bg) 88%, rgba(110, 185, 232, 0.06));
   backdrop-filter: blur(var(--v2-frame-glass-blur)) saturate(var(--v2-glass-saturate));
   -webkit-backdrop-filter: blur(var(--v2-frame-glass-blur)) saturate(var(--v2-glass-saturate));
-  box-shadow: var(--v2-bevel), var(--v2-flare);
+  box-shadow: none;
 }
 
 @media (min-width: 901px) {
