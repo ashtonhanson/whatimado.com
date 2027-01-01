@@ -699,20 +699,34 @@ whatimado-frame .v2-intake-chips,
 whatimado-frame .v2-confirm-gate,
 whatimado-frame .v2-map-focus,
 whatimado-frame .v2-continuations {
-  border: none;
-  border-top: 1px solid var(--v2-border);
-  border-left: 2px solid var(--v2-border);
-  border-radius: 0;
+  border: 1px solid var(--v2-border);
+  border-radius: var(--v2-response-radius);
   background: transparent;
   box-shadow: none;
   outline: none;
-  padding: 0.7rem 0.85rem 0.8rem 0.9rem;
+  overflow: visible;
 }
 
-whatimado-frame .v2-msg--advisor {
-  max-width: 100%;
-  width: 100%;
-  align-self: stretch;
+whatimado-frame .v2-possibilities,
+whatimado-frame .v2-selection,
+whatimado-frame .v2-missions,
+whatimado-frame .v2-resources-acc,
+whatimado-frame .v2-intake-chips,
+whatimado-frame .v2-confirm-gate,
+whatimado-frame .v2-map-focus,
+whatimado-frame .v2-continuations {
+  padding: 0.7rem 0.85rem 0.75rem;
+}
+
+whatimado-frame .v2-section-label,
+whatimado-frame .v2-possibilities__title,
+whatimado-frame .v2-selection__title,
+whatimado-frame .v2-missions__head,
+whatimado-frame .v2-missions__head .v2-section-label,
+whatimado-frame .v2-mission__title,
+whatimado-frame .v2-mission-done-acc__title,
+#dynamic-frame .v2-resources-acc__trigger {
+  border-radius: 0;
 }
 
 whatimado-frame .v2-possibilities__title,
@@ -758,8 +772,11 @@ whatimado-frame .v2-confirm-gate__actions,
 whatimado-frame .v2-intake-chips__list,
 whatimado-frame .v2-missions__actions,
 whatimado-frame .v2-map-focus__actions,
-whatimado-frame .v2-continuations__actions {
-  gap: 0;
+whatimado-frame .v2-continuations__actions,
+whatimado-frame .v2-path-feedback__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
 }
 
 whatimado-frame .v2-path-toolbar,
@@ -805,95 +822,94 @@ whatimado-frame .v2-resource-item + .v2-resource-item {
   padding-top: 0.55rem;
 }
 
-whatimado-frame .v2-path-card__action + .v2-path-card__action,
-whatimado-frame .v2-path-toolbar__btn + .v2-path-toolbar__btn,
-whatimado-frame .v2-path-feedback__actions .v2-path-toolbar__btn + .v2-path-toolbar__btn,
-whatimado-frame .v2-confirm-gate__btn + .v2-confirm-gate__btn,
-whatimado-frame .v2-intake-chip + .v2-intake-chip,
-whatimado-frame .v2-missions__actions > * + *,
-whatimado-frame .v2-map-focus__actions button + button,
-whatimado-frame .v2-continuations button + button,
-whatimado-frame .v2-resource-actions > * + * {
-  border-left: 1px solid var(--v2-border);
-}
-
 whatimado-frame .v2-resource-actions {
-  gap: 0;
-}
-
-whatimado-frame .v2-path-card__action,
-whatimado-frame .v2-path-toolbar__btn,
-whatimado-frame .v2-confirm-gate__btn,
-whatimado-frame .v2-intake-chip,
-whatimado-frame .v2-missions__actions > .v2-mission-action,
-whatimado-frame .v2-map-focus__actions button,
-whatimado-frame .v2-continuations button {
-  border-radius: 0;
-  padding-left: 0.75rem;
-  padding-right: 0.75rem;
-}
-
-whatimado-frame .v2-mission__controls {
-  margin-top: 0.55rem;
-  padding-top: 0;
-}
-
-whatimado-frame .v2-mission__controls > .v2-mission__ctrl,
-whatimado-frame .v2-mission__controls > .v2-draft-open.v2-mission__ctrl,
-whatimado-frame .v2-mission__controls > .v2-mission-action.v2-mission__ctrl,
-whatimado-frame .v2-mission__controls > .v2-mission-chat-open.v2-mission__ctrl {
-  border-radius: 0;
-  border-right: 1px solid var(--v2-border);
-  border-bottom: 1px solid var(--v2-border);
-}
-
-whatimado-frame .v2-mission__controls > .v2-mission__ctrl:nth-child(2n),
-whatimado-frame .v2-mission__controls > .v2-draft-open.v2-mission__ctrl:nth-child(2n),
-whatimado-frame .v2-mission__controls > .v2-mission-action.v2-mission__ctrl:nth-child(2n),
-whatimado-frame .v2-mission__controls > .v2-mission-chat-open.v2-mission__ctrl:nth-child(2n) {
-  border-right: none;
-}
-
-whatimado-frame .v2-mission__controls > .v2-mission__ctrl:nth-last-child(-n + 2),
-whatimado-frame .v2-mission__controls > .v2-draft-open.v2-mission__ctrl:nth-last-child(-n + 2),
-whatimado-frame .v2-mission__controls > .v2-mission-action.v2-mission__ctrl:nth-last-child(-n + 2),
-whatimado-frame .v2-mission__controls > .v2-mission-chat-open.v2-mission__ctrl:nth-last-child(-n + 2) {
-  border-bottom: none;
-}
-
-whatimado-frame .v2-path-card__action:hover:not(:disabled),
-whatimado-frame .v2-path-card__action:focus-visible,
-whatimado-frame .v2-path-toolbar__btn:hover:not(:disabled),
-whatimado-frame .v2-path-toolbar__btn:focus-visible,
-whatimado-frame .v2-confirm-gate__btn:hover:not(:disabled),
-whatimado-frame .v2-confirm-gate__btn:focus-visible,
-whatimado-frame .v2-intake-chip:hover:not(:disabled),
-whatimado-frame .v2-intake-chip:focus-visible,
-whatimado-frame .v2-mission__controls > .v2-mission__ctrl:hover:not(:disabled),
-whatimado-frame .v2-mission__controls > .v2-mission__ctrl:focus-visible {
-  border-top: none;
-  border-right-color: var(--v2-border);
-  border-bottom-color: var(--v2-border);
-  border-left-color: var(--v2-border);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
 }
 
 #dynamic-frame .v2-path-card__action,
 #dynamic-frame .v2-path-toolbar__btn,
 #dynamic-frame .v2-confirm-gate__btn,
 #dynamic-frame .v2-intake-chip,
+#dynamic-frame .v2-intake-chips__done,
+#dynamic-frame .v2-missions__actions > .v2-mission-action,
+#dynamic-frame #missions-save-map.v2-mission-action--bubble-prompt,
+#dynamic-frame #drafts-open.v2-mission-action--bubble-prompt,
+#dynamic-frame .v2-map-focus__actions button,
+#dynamic-frame .v2-continuations button,
+#dynamic-frame .v2-mission__controls > .v2-mission__ctrl,
+#dynamic-frame .v2-mission__controls > .v2-draft-open.v2-mission__ctrl,
+#dynamic-frame .v2-mission__controls > .v2-mission-action.v2-mission__ctrl,
+#dynamic-frame .v2-mission__controls > .v2-mission-chat-open.v2-mission__ctrl,
+#dynamic-frame .v2-mission-action:not(.v2-circle-back__close),
+#dynamic-frame .v2-resource-action,
+#dynamic-frame .v2-resource-copy,
+#dynamic-frame .v2-mission-chat__send,
+#dynamic-frame .v2-timeline-continue button,
+#dynamic-frame .v2-msg-check__clarify {
+  border: 1px solid var(--v2-border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--v2-neon-teal);
+  box-shadow: none;
+  padding: 0.4rem 0.9rem;
+}
+
+#dynamic-frame .v2-mission__controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  margin-top: 0.55rem;
+  padding-top: 0.45rem;
+}
+
+#dynamic-frame .v2-mission__controls > .v2-mission__ctrl,
+#dynamic-frame .v2-mission__controls > .v2-draft-open.v2-mission__ctrl,
+#dynamic-frame .v2-mission__controls > .v2-mission-action.v2-mission__ctrl,
+#dynamic-frame .v2-mission__controls > .v2-mission-chat-open.v2-mission__ctrl {
+  width: auto;
+  flex: 0 0 auto;
+}
+
+#dynamic-frame .v2-path-card__action:hover:not(:disabled),
+#dynamic-frame .v2-path-card__action:focus-visible,
+#dynamic-frame .v2-path-toolbar__btn:hover:not(:disabled),
+#dynamic-frame .v2-path-toolbar__btn:focus-visible,
+#dynamic-frame .v2-confirm-gate__btn:hover:not(:disabled),
+#dynamic-frame .v2-confirm-gate__btn:focus-visible,
+#dynamic-frame .v2-intake-chip:hover:not(:disabled),
+#dynamic-frame .v2-intake-chip:focus-visible,
+#dynamic-frame .v2-mission__controls > .v2-mission__ctrl:hover:not(:disabled),
+#dynamic-frame .v2-mission__controls > .v2-mission__ctrl:focus-visible,
+#dynamic-frame #missions-save-map.v2-mission-action--bubble-prompt:hover,
+#dynamic-frame #drafts-open.v2-mission-action--bubble-prompt:hover,
+#dynamic-frame .v2-mission-action:hover:not(:disabled),
+#dynamic-frame .v2-mission-action:focus-visible {
+  border: 1px solid var(--v2-neon-teal);
+  background: transparent;
+  color: var(--v2-text);
+  box-shadow: none;
+}
+
+#dynamic-frame .v2-path-card__action,
+#dynamic-frame .v2-path-toolbar__btn,
+#dynamic-frame .v2-confirm-gate__btn,
+#dynamic-frame .v2-intake-chip,
+#dynamic-frame .v2-intake-chips__done,
 #dynamic-frame .v2-missions__actions > .v2-mission-action,
 #dynamic-frame #missions-save-map,
 #dynamic-frame #drafts-open,
 #dynamic-frame .v2-map-focus__actions button,
 #dynamic-frame .v2-continuations button,
 #dynamic-frame .v2-mission__controls > .v2-mission__ctrl,
+#dynamic-frame .v2-mission-action,
 #dynamic-frame .v2-resource-action,
-#dynamic-frame .v2-resource-copy {
-  border-radius: 0;
-}
-
-#dynamic-frame #drafts-open {
-  border-left: 1px solid var(--v2-border);
+#dynamic-frame .v2-resource-copy,
+#dynamic-frame .v2-mission-chat__send,
+#dynamic-frame .v2-timeline-continue button,
+#dynamic-frame .v2-msg-check__clarify {
+  border-radius: 999px;
 }
 
 @media (max-width: 900px) {
@@ -907,9 +923,8 @@ whatimado-frame .v2-mission__controls > .v2-mission__ctrl:focus-visible {
 
   whatimado-frame #selection-panel.is-open-context,
   whatimado-frame .v2-selection.is-open-context {
-    border: none;
-    border-top: 1px solid var(--v2-border);
-    border-left: 2px solid var(--v2-border);
+    border: 1px solid var(--v2-border);
+    border-radius: var(--v2-response-radius);
     background: transparent;
     box-shadow: none;
     outline: none;
