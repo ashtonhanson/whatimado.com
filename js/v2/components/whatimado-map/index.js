@@ -1,5 +1,5 @@
 /* Keep graph-store unversioned so every importer shares one store instance. */
-import { getGhostGraph, graphStore, mapLayoutZoom, mapNodeLabel, placeLinkedBranch, relayoutLinkedSpread, roadmapFocusLinked, setRoadmapFocusLinked, showRoadmapBranch, spineAlternatePaths } from "../../graph-store.js";
+import { getGhostGraph, graphStore, linkedRoadmapFocusX, mapLayoutZoom, mapNodeLabel, placeLinkedBranch, relayoutLinkedSpread, roadmapFocusLinked, setRoadmapFocusLinked, showRoadmapBranch, spineAlternatePaths } from "../../graph-store.js";
 import { annualGoal } from "../../map/goal-income.js?v=20261222-goal1";
 import { appStore } from "../../state/store.js";
 import { measureAnchors } from "../../dock/anchors.js";
@@ -965,7 +965,7 @@ export class WhatimadoMap extends HTMLElement {
     this.syncDesktopViewBox();
     if (this._userPanned) return;
     if (this.syncSnapCamera()) return;
-    if (this._liveNodes.some((node) => node.type === "task")) {
+    if (this._liveNodes.some((node) => node.type === "task" || node.type === "path")) {
       if (this._focusNodeId && this._liveNodes.some((node) => node.id === this._focusNodeId)) {
         this.centerOnNode(this._focusNodeId, { animate: false });
         return;
@@ -1577,7 +1577,12 @@ export class WhatimadoMap extends HTMLElement {
     }
     if (task) return task.id;
     if (mission) return mission.id;
-    return workOf(appStore.journey.focusMissionId)?.id || workOf(this._selectedId)?.id || null;
+    const missionId = workOf(appStore.journey.focusMissionId)?.id || workOf(this._selectedId)?.id || null;
+    if (missionId) return missionId;
+    /* Before a mission exists, the chosen roadmap is the section the camera centers on. */
+    const pathId = appStore.journey.roadmapPathId || this._selectedId || graphStore.selectedId;
+    const path = pathId ? this._liveNodes.find((node) => node.id === pathId && node.type === "path") : null;
+    return path?.id || null;
   }
 
   /**
@@ -1660,8 +1665,11 @@ export class WhatimadoMap extends HTMLElement {
       }
     }
     const selectedId = this._selectedId || graphStore.selectedId;
-    const selected = this._liveNodes.find((node) => node.type === "path" && node.id === selectedId);
-    const hasRoadmapColumns = this._liveNodes.some((node) => node.type === "task");
+    const chosenPathId = appStore.journey.roadmapPathId || selectedId;
+    const hasChosenPath = Boolean(
+      chosenPathId && this._liveNodes.some((node) => node.type === "path" && node.id === chosenPathId)
+    );
+    const hasRoadmapColumns = this._liveNodes.some((node) => node.type === "task") || hasChosenPath;
     const workId = this._workFocusId();
     const mobile = window.matchMedia("(max-width: 900px)").matches;
     const snap = frame._dock?.activeSnap;
@@ -1793,7 +1801,11 @@ export class WhatimadoMap extends HTMLElement {
       return true;
     }
     if (this._userPanned) return false;
-    const hasRoadmapColumns = this._liveNodes.some((node) => node.type === "task");
+    const chosenPathId = appStore.journey.roadmapPathId || this._selectedId || graphStore.selectedId;
+    const hasChosenPath = Boolean(
+      chosenPathId && this._liveNodes.some((node) => node.type === "path" && node.id === chosenPathId)
+    );
+    const hasRoadmapColumns = this._liveNodes.some((node) => node.type === "task") || hasChosenPath;
     if (!hasRoadmapColumns) return false;
     this._userPanned = false;
     this.syncDesktopViewBox();
@@ -1889,13 +1901,23 @@ export class WhatimadoMap extends HTMLElement {
    */
   _highlightSectionIds() {
     const ids = new Set();
-    const focusId = this._chatFollowId || this._workFocusId();
+    const followId = this._chatFollowId && this._liveNodes.some((node) => node.id === this._chatFollowId)
+      ? this._chatFollowId
+      : null;
+    const focusId = followId || this._workFocusId();
     const missionId = this._missionFocusId(focusId) || focusId;
     if (missionId) ids.add(missionId);
     if (focusId) ids.add(focusId);
     this._liveNodes.forEach((node) => {
       if (node.type === "task" && missionId && node.parentId === missionId) ids.add(node.id);
     });
+    if (!this._liveNodes.some((node) => node.type === "task" || node.type === "mission")) {
+      const pathId = appStore.journey.roadmapPathId || this._selectedId || graphStore.selectedId;
+      if (pathId) ids.add(pathId);
+      this._liveNodes.forEach((node) => {
+        if (node.type === "path" || node.type === "more" || node.type === "goal") ids.add(node.id);
+      });
+    }
     return ids;
   }
 
@@ -1905,7 +1927,10 @@ export class WhatimadoMap extends HTMLElement {
    */
   _highlightFocusIds() {
     const ids = new Set();
-    const focusId = this._chatFollowId || this._workFocusId();
+    const followId = this._chatFollowId && this._liveNodes.some((node) => node.id === this._chatFollowId)
+      ? this._chatFollowId
+      : null;
+    const focusId = followId || this._workFocusId();
     const missionId = this._missionFocusId(focusId);
     if (missionId) ids.add(missionId);
     if (focusId) ids.add(focusId);
@@ -2003,6 +2028,8 @@ export class WhatimadoMap extends HTMLElement {
         }
         this._keepHighlightContextOnStage(ids, stage, pad);
         this._keepTopNodesOnStage(allIds, ids, stage, frame);
+        this._centerLinkedRoadmapFocus();
+        this._keepPictureAbovePrompt(allIds, frame);
         this._fitZoomFloor = this._zoom;
         this._layoutCallouts();
         return true;
@@ -2011,9 +2038,43 @@ export class WhatimadoMap extends HTMLElement {
       const nextZoom = this._zoom * Math.max(0.92, 1 - shrink * 0.55);
       this._zoom = Math.max(floor, Math.min(preferZoom, nextZoom));
     }
+    this._centerLinkedRoadmapFocus();
+    this._keepPictureAbovePrompt(allIds, frame);
     this._fitZoomFloor = this._zoom;
     this._layoutCallouts();
     return true;
+  }
+
+  /**
+   * Before a mission exists, sit the chosen row where the mission camera will put it.
+   */
+  _centerLinkedRoadmapFocus() {
+    if (this._liveNodes.some((node) => node.type === "mission" || node.type === "task")) return;
+    if (!Number.isFinite(linkedRoadmapFocusX)) return;
+    const stage = this.querySelector(".whatimado-map__stage")?.getBoundingClientRect();
+    const chosen = this._liveNodes.find((node) => node.type === "path" && node.id === (this._selectedId || graphStore.selectedId));
+    const you = this._liveNodes.find((node) => node.id === "start");
+    const box = chosen ? this._nodeDotScreenBox(new Set([chosen.id])) : null;
+    const youBox = you ? this._nodeDotScreenBox(new Set([you.id])) : null;
+    if (!stage || !chosen || !you || !box || !youBox || chosen.x === you.x) return;
+    const chosenMid = (box.left + box.right) / 2;
+    const youMid = (youBox.left + youBox.right) / 2;
+    const pxPerNorm = (chosenMid - youMid) / (chosen.x - you.x);
+    const anchorX = chosenMid + (linkedRoadmapFocusX - chosen.x) * pxPerNorm;
+    this._nudgePanByScreen(chatFollowCenterX(stage) - anchorX, 0);
+  }
+
+  /**
+   * Lift the roadmap just enough that the lowest node stays above the prompt.
+   * @param {Set<string>} ids
+   * @param {DOMRect} frame
+   */
+  _keepPictureAbovePrompt(ids, frame) {
+    const box = this._workPictureScreenBox(ids);
+    if (!box || !frame) return;
+    const limit = frame.top - 8;
+    if (box.bottom <= limit) return;
+    this._nudgePanByScreen(0, limit - box.bottom);
   }
 
   /**

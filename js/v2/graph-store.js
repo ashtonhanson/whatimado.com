@@ -320,9 +320,12 @@ export function restorePossibilityMap() {
 /** When linked, the selected roadmap is the left-to-right spoke and the map can spin to it. */
 export let roadmapFocusLinked = true;
 
+/** Normalized x of the first mission slot, so the chosen map can sit where the mission map will. */
+export let linkedRoadmapFocusX = null;
+
 /**
- * After a roadmap is confirmed, the chosen roadmap stays on the horizontal line.
- * The other roadmaps hang in a vertical stack above that line, greyed out.
+ * After a roadmap is chosen, the chosen roadmap stays on the horizontal line.
+ * The other roadmaps hang in a vertical stack under that first node, greyed out.
  */
 export let spineAlternatePaths = false;
 
@@ -451,16 +454,20 @@ function stepForTitles(titles, { singleLine = false } = {}) {
 
 /**
  * Vertical step for a linked roadmap or mission column.
- * Titles sit beside those dots, so the gap only needs the painted node and one title line.
+ * Titles sit beside those dots, so the gap clears the tallest painted title.
+ * @param {string[]} [titles]
  * @returns {number}
  */
-function linkedColumnStep() {
+function linkedColumnStep(titles = []) {
   const mobile = isMobileMapLayout();
   const scale = layoutScreenScale();
   const nodePx = nodeRadiusSvg() * 2 * scale;
-  /* Task titles sit to the right, so the column only needs one title line plus a little air. */
-  const titlePx = 20;
-  const gapPx = Math.max(nodePx + 8, titlePx + (mobile ? 6 : 8));
+  /* Task titles sit to the right. A wrapped title needs its second line before the next node. */
+  const lines = mobile
+    ? 1
+    : (titles || []).reduce((max, title) => Math.max(max, titleLineCount(paintedMapTitle(title, "path"))), 1);
+  const titlePx = 20 * lines;
+  const gapPx = Math.max(nodePx + 8, titlePx + (mobile ? 6 : 10));
   return Math.max(mobile ? 16 : 22, gapPx / scale);
 }
 
@@ -709,9 +716,14 @@ export function placeLinkedBranch(nodes, rotation, chosenId) {
   const plusGap = milestones.length ? milestoneStep : plusScreen / (mobile ? phoneScreenScale() : layoutScreenScale());
   const plusDist = lastDist + plusGap * spread;
   /* Sit just past the plus so the star stays in the current camera. */
-  const goalDist = plusDist + plusGap * 0.32 * spread;
+  const goalGap = milestones.length ? plusGap * 0.32 : Math.max(plusGap * 0.7, firstMissionStep * 0.45);
+  const goalDist = plusDist + goalGap * spread;
+  linkedRoadmapFocusX = (originX + Math.cos(rotation) * (milestones.length ? milestoneDist(0) : chosenDist + firstMissionStep * spread)) / MAP_W;
   const originY = YOU_LINKED.y;
-  const columnStep = linkedColumnStep();
+  const columnStep = linkedColumnStep([
+    ...pathSiblings.map((node) => node.title || node.label || ""),
+    ...tasks.map((node) => node.title || node.label || "")
+  ]);
   const chosenX = originX + Math.cos(rotation) * chosenDist;
   const chosenY = originY + Math.sin(rotation) * chosenDist;
 
@@ -757,15 +769,9 @@ export function placeLinkedBranch(nodes, rotation, chosenId) {
     }
     const siblingIndex = pathSiblings.findIndex((entry) => entry.id === node.id);
     if (siblingIndex >= 0) {
-      const count = pathSiblings.length;
-      /* Phones keep unused choices on a short lower-left arc so the chosen line stays readable in the band above the prompt. */
-      const startDeg = mobile ? -124 : -42;
-      const endDeg = mobile ? -172 : -148;
-      const t = count === 1 ? 0.35 : siblingIndex / (count - 1);
-      const rad = ((startDeg + (endDeg - startDeg) * t) * Math.PI) / 180;
-      const reach = mobile ? phoneRadius(64) * spread : spoke * spread;
-      node.x = (originX + Math.cos(rad) * reach) / MAP_W;
-      node.y = (originY - Math.sin(rad) * reach) / MAP_H;
+      /* Unused roadmaps share the chosen node's column and hang below it, so the chosen line stays one row. */
+      node.x = chosenX / MAP_W;
+      node.y = (chosenY + childOffset(siblingIndex, columnStep) * spread) / MAP_H;
       return;
     }
     const index = Math.max(0, orbit.findIndex((entry) => entry.id === node.id));
@@ -889,7 +895,17 @@ export function showRoadmapBranch(pathId, stages = null) {
     edges.push({ from: "start", to: node.id });
   });
 
-  /* Unused roadmap choices stay spokes of You, even after a path is chosen. */
+  if (spineAlternatePaths) {
+    const alternates = nodes.filter((node) => node.type === "path" && node.id !== chosenSource.id);
+    for (let index = edges.length - 1; index >= 0; index -= 1) {
+      const edge = edges[index];
+      if (edge.from === "start" && alternates.some((node) => node.id === edge.to)) edges.splice(index, 1);
+    }
+    alternates.forEach((node, index) => {
+      const from = index === 0 ? chosenSource.id : alternates[index - 1].id;
+      edges.push({ from, to: node.id });
+    });
+  }
 
   let attachId = chosenSource.id;
   if (Array.isArray(stages) && stages.length) {

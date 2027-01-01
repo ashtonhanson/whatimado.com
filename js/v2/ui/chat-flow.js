@@ -46,7 +46,7 @@ import { confirmStartNewMap } from "./new-map-dialog.js";
 import { createIntakeController } from "../intake/session.js?v=20261230-listen2";
 import { captureIntakeCheckpoint, checkpointForUserMessage, restoreIntakeCheckpoint } from "../intake/edit-rewind.js?v=20261230-edit1";
 import { hideIntakeChips } from "../components/profile-chips.js";
-import { createPathMapController } from "../map/session.js?v=20270101-choice10";
+import { createPathMapController } from "../map/session.js?v=20270101-row6";
 import { fallbackIdeas } from "../map/ideas.js?v=20261222-goal1";
 import { createConfirmGateController } from "../roadmap/session.js?v=20261228-read1";
 import { createMissionsController } from "../roadmap/missions.js";
@@ -243,7 +243,7 @@ export function initChatFlow(ctx) {
   function applyPathsToMap() {
     const chosenId = appStore.journey.selectedPathId;
     if (chosenId) {
-      setSpineAlternatePaths(false);
+      setSpineAlternatePaths(true);
       showRoadmapBranch(
         chosenId,
         appStore.journey.planConfirmed && appStore.journey.roadmapPathId === chosenId
@@ -470,7 +470,7 @@ export function initChatFlow(ctx) {
     },
     onShown: (stages) => {
       drafts.sync(stages);
-      setSpineAlternatePaths(false);
+      setSpineAlternatePaths(true);
       setExtraExploreOptions(
         analyticsPageAllowed(authState().user) ? [{ id: "option-analytics", label: "Analytics" }] : []
       );
@@ -622,7 +622,7 @@ export function initChatFlow(ctx) {
     selectGraphNode(nodeId);
     mapEl?.setSelectedNode(nodeId);
     appStore.journey.selectedPathId = nodeId;
-    setSpineAlternatePaths(false);
+    setSpineAlternatePaths(true);
     showRoadmapBranch(
       nodeId,
       appStore.journey.planConfirmed && appStore.journey.roadmapPathId === nodeId
@@ -1002,7 +1002,7 @@ export function initChatFlow(ctx) {
     const hasPaths = graphStore.nodes.some((node) => node.type === "path");
     if (hasPaths) {
       if (journey.selectedPathId) {
-        setSpineAlternatePaths(false);
+        setSpineAlternatePaths(true);
         showRoadmapBranch(
           journey.selectedPathId,
           journey.planConfirmed && journey.roadmapPathId === journey.selectedPathId
