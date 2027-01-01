@@ -67,6 +67,8 @@ import {
 
 /** How long the camera eases into a snap or crosshair home. */
 const CAMERA_EASE_MS = 360;
+/** Chat follow pans mainly sideways, with a short vertical settle. */
+const CHAT_FOLLOW_EASE_MS = 720;
 /** How long nodes take to ease into a new layout, such as a roadmap slotting into the stack. */
 const LAYOUT_GLIDE_MS = 560;
 /** Reduced motion keeps the slot-in legible but short. */
@@ -1062,13 +1064,13 @@ export class WhatimadoMap extends HTMLElement {
     /* Chat focus reclaims the camera after a manual pan/zoom. */
     this._userPanned = false;
 
-    // Keep the left-to-right roadmap fit, then close in on the chat-visible section.
+    // Keep the chat-visible section centered above the prompt and close enough to read.
     if (this._liveNodes.some((node) => node.type === "task")) {
       const from = { zoom: this._zoom, panX: this._panX, panY: this._panY };
       this._chatFollowId = this._chatFollowTargetId = id;
       this._focusNodeId = id;
       if (this._fitWorkPicture()) {
-        if (animate) this._easeCameraFrom(from, CAMERA_EASE_MS);
+        if (animate) this._easeCameraFrom(from, this._driftReducedMotion ? 420 : CHAT_FOLLOW_EASE_MS, "inout");
         return;
       }
     }
@@ -1734,7 +1736,7 @@ export class WhatimadoMap extends HTMLElement {
    * @param {{ zoom: number, panX: number, panY: number }} from
    * @param {number} durationMs
    */
-  _easeCameraFrom(from, durationMs) {
+  _easeCameraFrom(from, durationMs, ease = "out") {
     const to = { zoom: this._zoom, panX: this._panX, panY: this._panY };
     if (Math.abs(to.zoom - from.zoom) < 0.005 && Math.hypot(to.panX - from.panX, to.panY - from.panY) < 1) return;
     this._stopPanGlide();
@@ -1743,7 +1745,12 @@ export class WhatimadoMap extends HTMLElement {
     const started = performance.now();
     const tick = (now) => {
       const t = Math.min(1, Math.max(0, (now - started) / durationMs));
-      const eased = 1 - (1 - t) ** 3;
+      const eased =
+        ease === "inout"
+          ? t < 0.5
+            ? 4 * t * t * t
+            : 1 - (-2 * t + 2) ** 3 / 2
+          : 1 - (1 - t) ** 3;
       this._zoom = from.zoom + (to.zoom - from.zoom) * eased;
       this._panX = from.panX + (to.panX - from.panX) * eased;
       this._panY = from.panY + (to.panY - from.panY) * eased;
@@ -1880,6 +1887,35 @@ export class WhatimadoMap extends HTMLElement {
   }
 
   /**
+   * The highlighted mission column the chat is currently on.
+   * @returns {Set<string>}
+   */
+  _highlightSectionIds() {
+    const ids = new Set();
+    const focusId = this._chatFollowId || this._workFocusId();
+    const missionId = this._missionFocusId(focusId) || focusId;
+    if (missionId) ids.add(missionId);
+    if (focusId) ids.add(focusId);
+    this._liveNodes.forEach((node) => {
+      if (node.type === "task" && missionId && node.parentId === missionId) ids.add(node.id);
+    });
+    return ids;
+  }
+
+  /**
+   * The mission and task the chat is on, used as the camera center.
+   * @returns {Set<string>}
+   */
+  _highlightFocusIds() {
+    const ids = new Set();
+    const focusId = this._chatFollowId || this._workFocusId();
+    const missionId = this._missionFocusId(focusId);
+    if (missionId) ids.add(missionId);
+    if (focusId) ids.add(focusId);
+    return ids.size ? ids : this._highlightSectionIds();
+  }
+
+  /**
    * You plus the mission column the chat is currently on, so the camera can stay close.
    * @returns {Set<string>}
    */
@@ -1887,13 +1923,7 @@ export class WhatimadoMap extends HTMLElement {
     const ids = new Set(["start"]);
     const pathId = appStore.journey.roadmapPathId || this._selectedId || graphStore.selectedId;
     if (pathId) ids.add(pathId);
-    const focusId = this._chatFollowId || this._workFocusId();
-    const missionId = this._missionFocusId(focusId) || focusId;
-    if (missionId) ids.add(missionId);
-    this._liveNodes.forEach((node) => {
-      if (node.type === "task" && node.parentId === missionId) ids.add(node.id);
-      if (node.id === focusId) ids.add(node.id);
-    });
+    this._highlightSectionIds().forEach((id) => ids.add(id));
     return ids;
   }
 
@@ -1907,82 +1937,119 @@ export class WhatimadoMap extends HTMLElement {
   }
 
   /**
-   * Default roadmap camera: You on the left of the menu→prompt band, the whole
-   * map visible top to bottom, and a close-up on the chat-observed section.
+   * Default roadmap camera: the highlighted chat section sits above the prompt
+   * middle, large enough to read, and stays inside the menu-to-prompt band.
    * @returns {boolean}
    */
   _fitWorkPicture() {
-    const ids = this._workPictureIds();
-    if (!ids) return false;
+    const ids = this._highlightSectionIds();
+    const focusIds = this._highlightFocusIds();
+    const allIds = this._workPictureIds();
+    if (!ids.size || !focusIds.size || !allIds) return false;
     const stage = this.querySelector(".whatimado-map__stage")?.getBoundingClientRect();
+    const frame = document.getElementById("dynamic-frame")?.getBoundingClientRect();
     const band = this._openBand();
-    if (!stage || !band) return false;
-    const top = band.top;
-    const bottom = band.bottom;
-    if (bottom - top < 60) return false;
+    if (!stage || !frame || !band) return false;
     const mobile = window.matchMedia("(max-width: 900px)").matches;
-    const padX = mobile ? 12 : 16;
-    const padY = 6;
-    const leftLimit = mobile ? stage.left + padX : Math.max(stage.left + padX, band.left);
-    const rightLimit = Math.min(stage.right - padX, band.right);
-    const preferFloor = mapLayoutZoom();
-    const floor = mobile ? Math.max(ZOOM_OVERVIEW_MIN, 0.22) : 0.26;
-    const closeIds = this._roadmapCloseIds();
+    const pad = mobile ? 8 : 10;
+    const top = Math.max(stage.top + 8, mobile ? band.top : 36);
+    const bottom = Math.min(stage.bottom - 8, frame.top - 10);
+    if (bottom - top < 60) return false;
+    const preferZoom = mapLayoutZoom();
+    const floor = mobile ? Math.max(ZOOM_OVERVIEW_MIN, 0.32) : 0.34;
+    const targetX = chatFollowCenterX(stage);
+    const targetY = (top + bottom) / 2;
 
     this._stopCameraEase();
     this._stopPanGlide();
-    this._zoom = mapLayoutZoom();
+    this._zoom = preferZoom;
     for (let pass = 0; pass < 8; pass++) {
       this._applyPanTransform();
       this._layoutCallouts();
-      const box = this._workPictureScreenBox(ids);
-      const closeBox = this._workPictureScreenBox(closeIds);
-      const youBox = this._workPictureScreenBox(new Set(["start"]));
-      if (!box || !youBox) return false;
-      const overflowY = box.bottom - box.top - (bottom - top - padY * 2);
-      const overflowCloseX = closeBox ? closeBox.right - closeBox.left - (rightLimit - leftLimit) : 0;
+      const focusDots = this._nodeDotScreenBox(focusIds);
+      const picture = this._workPictureScreenBox(ids);
+      const allBox = this._workPictureScreenBox(allIds);
+      if (!focusDots || !picture || !allBox) return false;
       this._nudgePanByScreen(
-        leftLimit - youBox.left,
-        (top + bottom) / 2 - (box.top + box.bottom) / 2
+        targetX - (focusDots.left + focusDots.right) / 2,
+        targetY - (focusDots.top + focusDots.bottom) / 2
       );
-      const placed = this._workPictureScreenBox(ids) || box;
-      const placedClose = this._workPictureScreenBox(closeIds) || closeBox;
-      const focusId = this._chatFollowId || this._workFocusId();
-      const focusBox = focusId ? this._workPictureScreenBox(new Set([focusId, this._missionFocusId(focusId)].filter(Boolean))) : placedClose;
-      if (focusBox && focusBox.right > rightLimit + 2) {
-        this._nudgePanByScreen(rightLimit - focusBox.right, 0);
-      }
+      const placedAll = this._workPictureScreenBox(allIds) || allBox;
+      const placed = this._workPictureScreenBox(ids) || picture;
+      let dy = 0;
+      if (placedAll.top < top + 2) dy = top + 2 - placedAll.top;
+      else if (placedAll.bottom > bottom - 2) dy = bottom - 2 - placedAll.bottom;
+      if (placed.top + dy < top + 2) dy = top + 2 - placed.top;
+      if (placed.bottom + dy > bottom - 2) dy = bottom - 2 - placed.bottom;
+      if (Math.abs(dy) >= 1) this._nudgePanByScreen(0, dy);
       const settled = this._workPictureScreenBox(ids) || placed;
-      const settledClose = this._workPictureScreenBox(closeIds) || placedClose;
-      const verticalFits = settled.top >= top + 1 && settled.bottom <= bottom - 1;
-      const closeFits = !settledClose || (settledClose.left >= leftLimit - 4 && settledClose.right <= rightLimit + 4);
-      if ((verticalFits && closeFits) || this._zoom <= floor + 0.001 || pass === 7) {
-        this._layoutCallouts();
-        this._clampRoadmapInBand({ ids, leftLimit, rightLimit, top, bottom, pinYou: !focusBox || focusBox.right <= rightLimit + 2 });
+      const focusNowDots = this._nodeDotScreenBox(focusIds);
+      const focusMid = focusNowDots ? (focusNowDots.left + focusNowDots.right) / 2 : targetX;
+      const leftNeed = focusMid - settled.left;
+      const rightNeed = settled.right - focusMid;
+      const canCenterHighlight =
+        targetX - leftNeed >= stage.left + pad &&
+        targetX + rightNeed <= stage.right - pad;
+      const overflowX = canCenterHighlight
+        ? 0
+        : Math.max(24, leftNeed + rightNeed - (stage.width - pad * 2));
+      const overflowY = settled.bottom - settled.top - (bottom - top - pad * 2);
+      const fits =
+        settled.top >= top + 2 &&
+        settled.bottom <= bottom - 2 &&
+        canCenterHighlight &&
+        Math.max(overflowX, overflowY) < 2;
+      if (fits || this._zoom <= floor + 0.001 || pass === 7) {
+        const focusNow = this._nodeDotScreenBox(focusIds);
+        if (focusNow) {
+          this._nudgePanByScreen(targetX - (focusNow.left + focusNow.right) / 2, 0);
+        }
+        this._keepHighlightContextOnStage(ids, stage, pad);
+        this._keepTopNodesOnStage(allIds, ids, stage, frame);
         this._fitZoomFloor = this._zoom;
         this._layoutCallouts();
         return true;
       }
-      const unit = this._liveLayer?.getScreenCTM();
-      if (!unit) return false;
-      const nodes = this._liveNodes.filter((node) => ids.has(node.id));
-      const ys = nodes.map((node) => node.y);
-      const spanY = Math.max(0.04, Math.max(...ys) - Math.min(...ys)) * VIEW_H * Math.abs(unit.d);
-      const closeNodes = this._liveNodes.filter((node) => closeIds.has(node.id));
-      const closeXs = closeNodes.map((node) => node.x);
-      const spanCloseX = Math.max(0.04, Math.max(...closeXs) - Math.min(...closeXs)) * VIEW_W * Math.abs(unit.a);
-      const shrink = Math.max(
-        overflowY / Math.max(1, spanY),
-        overflowCloseX / Math.max(1, spanCloseX),
-        0
-      );
+      const shrink = Math.max(overflowX, overflowY, 0) / Math.max(1, bottom - top);
       const nextZoom = this._zoom * Math.max(0.92, 1 - shrink * 0.55);
-      this._zoom = Math.max(floor, Math.min(preferFloor, nextZoom));
+      this._zoom = Math.max(floor, Math.min(preferZoom, nextZoom));
     }
     this._fitZoomFloor = this._zoom;
     this._layoutCallouts();
-    this._clampRoadmapInBand({ ids, leftLimit, rightLimit, top, bottom, pinYou: true });
     return true;
+  }
+
+  /**
+   * Keep the highlighted section on stage.
+   * @param {Set<string>} ids
+   * @param {DOMRect} stage
+   * @param {number} pad
+   */
+  _keepHighlightContextOnStage(ids, stage, pad) {
+    const highlight = this._workPictureScreenBox(ids);
+    if (!highlight) return;
+    let dx = 0;
+    if (highlight.left < stage.left + pad) dx = stage.left + pad - highlight.left;
+    else if (highlight.right > stage.right - pad) dx = stage.right - pad - highlight.right;
+    if (Math.abs(dx) >= 1) this._nudgePanByScreen(dx, 0);
+  }
+
+  /**
+   * Nudge down just enough to keep the top nodes on stage, without covering the highlight.
+   * @param {Set<string>} allIds
+   * @param {Set<string>} highlightIds
+   * @param {DOMRect} stage
+   * @param {DOMRect} frame
+   */
+  _keepTopNodesOnStage(allIds, highlightIds, stage, frame) {
+    const allDots = this._nodeDotScreenBox(allIds);
+    const highlight = this._workPictureScreenBox(highlightIds);
+    if (!allDots) return;
+    const minTop = stage.top + 8;
+    if (allDots.top >= minTop) return;
+    const dy = minTop - allDots.top;
+    if (highlight && highlight.bottom + dy > frame.top - 8) return;
+    this._nudgePanByScreen(0, dy);
   }
 
   /**
@@ -2125,6 +2192,28 @@ export class WhatimadoMap extends HTMLElement {
       if (rect.width > 0 && rect.height > 0) bottom = Math.max(bottom, rect.bottom);
     });
     return Number.isFinite(bottom) ? bottom - 4 : null;
+  }
+
+  /**
+   * Screen box around the dots of these nodes, ignoring titles.
+   * @param {Set<string>} ids
+   */
+  _nodeDotScreenBox(ids) {
+    const layer = this._liveLayer;
+    if (!layer) return null;
+    const box = { left: Infinity, right: -Infinity, top: Infinity, bottom: -Infinity };
+    for (const id of ids) {
+      const body = layer.querySelector(
+        `.whatimado-map__node[data-node-id="${CSS.escape(id)}"] .whatimado-map__node-body`
+      );
+      const rect = body?.getBoundingClientRect();
+      if (!rect || rect.width <= 0) continue;
+      box.left = Math.min(box.left, rect.left);
+      box.right = Math.max(box.right, rect.right);
+      box.top = Math.min(box.top, rect.top);
+      box.bottom = Math.max(box.bottom, rect.bottom);
+    }
+    return Number.isFinite(box.left) ? box : null;
   }
 
   /**
