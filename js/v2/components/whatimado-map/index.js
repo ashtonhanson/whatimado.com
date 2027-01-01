@@ -1,5 +1,5 @@
 /* Keep graph-store unversioned so every importer shares one store instance. */
-import { getGhostGraph, graphStore, mapLayoutZoom, mapNodeLabel, placeLinkedBranch, relayoutLinkedSpread, ROADMAP_MORE_ID, roadmapFocusLinked, setRoadmapFocusLinked, showRoadmapBranch, spineAlternatePaths } from "../../graph-store.js";
+import { getGhostGraph, graphStore, mapLayoutZoom, mapNodeLabel, placeLinkedBranch, relayoutLinkedSpread, roadmapFocusLinked, setRoadmapFocusLinked, showRoadmapBranch, spineAlternatePaths } from "../../graph-store.js";
 import { annualGoal } from "../../map/goal-income.js?v=20261222-goal1";
 import { appStore } from "../../state/store.js";
 import { measureAnchors } from "../../dock/anchors.js";
@@ -42,6 +42,7 @@ import {
   missionNumberLabel,
   nodeObstacleBoxes,
   pinBesideTitlesRight,
+  placeCrowdedPathTitlesBelow,
   pinSpokeTitles,
   pinTaskTitlesRight,
   snapTitlesTowardNodes,
@@ -50,7 +51,7 @@ import {
   separateRoadmapTitles,
   trailNodeIds,
   wrapMapLabel
-} from "../../map/callouts.js?v=20270101-titles1";
+} from "../../map/callouts.js?v=20270101-titles2";
 import { segmentVerticalSpines } from "../../map/spines.js";
 import {
   clientToSvg,
@@ -3597,8 +3598,16 @@ export class WhatimadoMap extends HTMLElement {
       const incomeGap = fontPx * 0.72;
       const titleSize = fontPx * 1.05;
       const incomeSize = fontPx * 0.9;
-      const title = group.querySelector(".whatimado-map__goal-title tspan");
-      if (title) title.setAttribute("y", String(box.y - gap - titleSize * 0.22));
+      const titleEl = group.querySelector(".whatimado-map__goal-title");
+      const title = titleEl?.querySelector("tspan");
+      if (titleEl instanceof SVGTextElement && title) {
+        /* Sit the goal word beside the star so it stays off the chosen roadmap title. */
+        titleEl.setAttribute("text-anchor", "start");
+        const titleX = box.x + box.width + gap;
+        titleEl.setAttribute("x", String(titleX));
+        title.setAttribute("x", String(titleX));
+        title.setAttribute("y", String(box.y + box.height / 2 + titleSize * 0.32));
+      }
       const lines = group.querySelectorAll(".whatimado-map__goal-income tspan");
       if (lines[0]) lines[0].setAttribute("y", String(box.y + box.height + incomeGap + incomeSize * 0.78));
       if (lines[1]) lines[1].setAttribute("dy", "1.25em");
@@ -4024,6 +4033,12 @@ export class WhatimadoMap extends HTMLElement {
         clearTitlesOffNodes(items, dots, TITLE_GAP_PX);
         snapTitlesTowardNodes(items, dots, TITLE_GAP_PX);
         clearTitlesOffNodes(items, dots, TITLE_GAP_PX);
+        if (mobile) {
+          placeCrowdedPathTitlesBelow(items, dots, TITLE_GAP_PX, { left: 4, right: (this.clientWidth || 390) - 4 });
+          separateRoadmapTitles(items, TITLE_GAP_PX, [...goalBoxes, ...nodeObstacleBoxes(dots)]);
+          clearTitlesOffNodes(items, dots, TITLE_GAP_PX);
+          pinTaskTitlesRight(items, TITLE_GAP_PX);
+        }
       }
       this._writeCallouts(items);
       this._calloutZoom = this._zoom;
@@ -4352,7 +4367,7 @@ export class WhatimadoMap extends HTMLElement {
       const nodeR = radiusLg;
       const branchRootId =
         options.layer === "live"
-          ? (edges.find((edge) => edge.to === "milestone-0") || edges.find((edge) => edge.to === ROADMAP_MORE_ID))?.from
+          ? edges.find((edge) => edge.to === "milestone-0")?.from
           : null;
 
       nodes.forEach((node, index) => {
@@ -4428,7 +4443,7 @@ export class WhatimadoMap extends HTMLElement {
               : ""}
             ${isGoal
               ? `<polygon class="whatimado-map__goal-star" points="${goalStar}" aria-hidden="true" />
-            <text class="whatimado-map__goal-title" text-anchor="middle"><tspan x="${cx}" y="${cy - starOuter - r * 0.85}">${goalTitle}</tspan></text>
+            <text class="whatimado-map__goal-title" text-anchor="start"><tspan x="${cx + starOuter + r * 0.4}" y="${cy}">${goalTitle}</tspan></text>
             <text class="whatimado-map__goal-income" text-anchor="middle">${goalLines.map((line, i) =>
               `<tspan x="${cx}" ${i ? 'dy="1.25em"' : `y="${cy + starOuter + r * 1.4}"`}>${escapeHtml(line)}</tspan>`).join("")}</text>`
               : ""}

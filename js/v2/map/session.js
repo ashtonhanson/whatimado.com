@@ -2,7 +2,7 @@ import { appStore, touchJourney } from "../state/store.js";
 import { callAdvisor } from "../advisor.js";
 import { appendMessage, continuationThread, rememberAdvisorMessage, scrollFrameChildIntoView, setStatusMessage } from "../ui.js?v=20261228-read1";
 import { hideIntakeChips, renderIntakeChips } from "../components/profile-chips.js";
-import { renderPathCards } from "../components/path-cards.js?v=20261222-goal1";
+import { renderPathCards } from "../components/path-cards.js?v=20270101-choice10";
 import {
   appendAdvisorPaths,
   graphStore,

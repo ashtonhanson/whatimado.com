@@ -44,12 +44,13 @@ export function renderPathCards(container, spec) {
   const choosing = paths.length > 1 && !paths.some((path) => path.id === selectedId);
   container.classList.toggle("is-choosing", choosing);
   const cards = paths
-    .map((path) => {
+    .map((path, index) => {
       const selected = path.id === selectedId;
       const meta = [path.cost, path.timeline, path.income].filter(Boolean);
       return `
       <article class="v2-path-card${selected ? " is-selected" : ""}" data-path-id="${escapeHtml(path.id)}" style="--path-accent: ${escapeHtml(path.accent || "#6eb9e8")}">
         ${choosing ? '<span class="v2-path-card__glow" aria-hidden="true"></span>' : ""}
+        <span class="v2-path-card__index" aria-hidden="true">${index + 1}</span>
         <button type="button" class="v2-path-card__open" data-path-open="${escapeHtml(path.id)}">
           ${path.ideaType ? `<p class="v2-path-card__type">${escapeHtml(path.ideaType)}</p>` : ""}
           <h3>${escapeHtml(path.title || path.label)}</h3>
@@ -68,24 +69,26 @@ export function renderPathCards(container, spec) {
   const moreLabel = spec.moreBusy ? "Finding more paths…" : "More paths";
   const regenLabel = spec.regenBusy ? "Regenerating…" : "Regenerate";
   const toolbar = `
-    <div class="v2-path-toolbar">
-      ${
-        spec.canAddMore
-          ? `<button type="button" class="v2-path-toolbar__btn v2-text-box v2-text-box--chrome" data-path-more ${spec.moreBusy ? "disabled" : ""}>${moreLabel}</button>`
-          : ""
-      }
-      <button type="button" class="v2-path-toolbar__btn v2-text-box v2-text-box--chrome" data-path-regen ${spec.regenBusy ? "disabled" : ""}>${regenLabel}</button>
-      <button type="button" class="v2-path-toolbar__btn v2-text-box v2-text-box--chrome" data-path-redirect ${spec.regenBusy ? "disabled" : ""}>Alter path direction</button>
-    </div>
-    <div class="v2-path-feedback" ${spec.feedbackGiven ? "hidden" : ""}>
-      <p class="v2-path-feedback__title">Did this help so far?</p>
-      <div class="v2-path-feedback__actions">
-        <button type="button" class="v2-path-toolbar__btn v2-text-box v2-text-box--chrome" data-path-feedback="yes">Yes, helpful</button>
-        <button type="button" class="v2-path-toolbar__btn v2-text-box v2-text-box--chrome" data-path-feedback="no">Not really yet</button>
+    <div class="v2-path-actions">
+      <div class="v2-path-toolbar">
+        ${
+          spec.canAddMore
+            ? `<button type="button" class="v2-path-toolbar__btn v2-text-box v2-text-box--chrome" data-path-more ${spec.moreBusy ? "disabled" : ""}>${moreLabel}</button>`
+            : ""
+        }
+        <button type="button" class="v2-path-toolbar__btn v2-text-box v2-text-box--chrome" data-path-regen ${spec.regenBusy ? "disabled" : ""}>${regenLabel}</button>
+        <button type="button" class="v2-path-toolbar__btn v2-text-box v2-text-box--chrome" data-path-redirect ${spec.regenBusy ? "disabled" : ""}>Alter path direction</button>
       </div>
+      <div class="v2-path-feedback" ${spec.feedbackGiven ? "hidden" : ""}>
+        <p class="v2-path-feedback__title">Did this help so far?</p>
+        <div class="v2-path-feedback__actions">
+          <button type="button" class="v2-path-toolbar__btn v2-text-box v2-text-box--chrome" data-path-feedback="yes">Yes, helpful</button>
+          <button type="button" class="v2-path-toolbar__btn v2-text-box v2-text-box--chrome" data-path-feedback="no">Not really yet</button>
+        </div>
+      </div>
+      <p class="v2-path-feedback__thanks" ${spec.feedbackGiven ? "" : "hidden"}>Thanks. That helps us improve.</p>
+      <p class="v2-path-sync">Maps auto-save on this device. Sign in later to continue on another one.</p>
     </div>
-    <p class="v2-path-feedback__thanks" ${spec.feedbackGiven ? "" : "hidden"}>Thanks. That helps us improve.</p>
-    <p class="v2-path-sync">Maps auto-save on this device. Sign in later to continue on another one.</p>
   `;
 
   container.innerHTML = `${cards}${toolbar}`;

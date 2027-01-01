@@ -695,7 +695,6 @@ whatimado-frame .v2-possibilities,
 whatimado-frame .v2-selection,
 whatimado-frame .v2-missions,
 whatimado-frame .v2-resources-acc,
-whatimado-frame .v2-intake-chips,
 whatimado-frame .v2-confirm-gate,
 whatimado-frame .v2-map-focus,
 whatimado-frame .v2-continuations {
@@ -707,11 +706,19 @@ whatimado-frame .v2-continuations {
   overflow: visible;
 }
 
+whatimado-frame .v2-intake-chips {
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  outline: none;
+  padding: 0.15rem 0 0.2rem;
+}
+
 whatimado-frame .v2-possibilities,
 whatimado-frame .v2-selection,
 whatimado-frame .v2-missions,
 whatimado-frame .v2-resources-acc,
-whatimado-frame .v2-intake-chips,
 whatimado-frame .v2-confirm-gate,
 whatimado-frame .v2-map-focus,
 whatimado-frame .v2-continuations {
@@ -744,8 +751,38 @@ whatimado-frame .v2-path-cards {
 whatimado-frame .v2-path-card,
 whatimado-frame .v2-path-card:hover,
 whatimado-frame .v2-path-card.is-selected {
+  display: grid;
+  grid-template-columns: 1.85rem minmax(0, 1fr);
+  column-gap: 0.55rem;
+  align-items: start;
   padding: 0.7rem 0 0.65rem;
   border-radius: 0;
+}
+
+whatimado-frame .v2-path-card__index {
+  grid-column: 1;
+  grid-row: 1 / span 2;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  min-height: calc(0.68rem * 1.25 + 0.2rem + 0.82rem * 1.25);
+  margin: 0;
+  color: var(--v2-neon-sky);
+  font-family: var(--v2-font-hero);
+  font-size: 1.45rem;
+  font-weight: 600;
+  letter-spacing: 0;
+  line-height: 1;
+}
+
+whatimado-frame .v2-path-card.is-selected .v2-path-card__index {
+  color: var(--v2-yellow);
+  text-shadow: 0 0 12px rgba(245, 213, 71, 0.45);
+}
+
+whatimado-frame .v2-path-card__open,
+whatimado-frame .v2-path-card__actions {
+  grid-column: 2;
 }
 
 whatimado-frame .v2-possibilities__title,
@@ -764,9 +801,13 @@ whatimado-frame .v2-selection__title {
   border-bottom: none;
 }
 
-whatimado-frame .v2-path-card + .v2-path-card {
+whatimado-frame .v2-path-card + .v2-path-card,
+whatimado-frame .v2-path-card.is-selected + .v2-path-card,
+whatimado-frame .v2-path-card + .v2-path-card.is-selected,
+whatimado-frame .v2-path-cards:not(.is-choosing) .v2-path-card + .v2-path-card {
   border-top: 1px solid var(--v2-border);
   border-radius: 0;
+  opacity: 1;
 }
 
 whatimado-frame .v2-path-toolbar,
@@ -793,6 +834,25 @@ whatimado-frame .v2-continuations__actions {
   margin-top: 0.55rem;
   padding-top: 0;
   border-top: none;
+}
+
+whatimado-frame .v2-path-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.55rem;
+  margin-top: 0.7rem;
+  padding-top: 0.7rem;
+  border-top: 1px solid var(--v2-border);
+}
+
+whatimado-frame .v2-path-actions .v2-path-toolbar,
+whatimado-frame .v2-path-actions .v2-path-feedback {
+  margin-top: 0;
+}
+
+whatimado-frame .v2-path-feedback {
+  width: 100%;
 }
 
 whatimado-frame .v2-missions__head {

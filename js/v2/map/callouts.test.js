@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { clearTitlesOffNodes, keepRoadmapTitlesNearNodes, nodeObstacleBoxes, pinBesideTitlesRight, pinTaskTitlesRight, placeTitlesAbove, placeTitlesRoadmapStyle, separateHomeTitles, separateRoadmapTitles, snapTitlesTowardNodes, trailNodeIds } from "./callouts.js";
+import { clearTitlesOffNodes, keepRoadmapTitlesNearNodes, nodeObstacleBoxes, pinBesideTitlesRight, pinTaskTitlesRight, placeCrowdedPathTitlesBelow, placeTitlesAbove, placeTitlesRoadmapStyle, separateHomeTitles, separateRoadmapTitles, snapTitlesTowardNodes, trailNodeIds } from "./callouts.js";
 
 test("landing titles never overlap, even through the idle float", () => {
   const dot = (nx, ny) => ({ nx, ny, nr: 6 });
@@ -153,6 +153,25 @@ test("unused path titles sit to the right even when the node is left of You", ()
   const path = items.find((item) => item.kind === "path");
   assert.equal(path.side, "right");
   assert.ok(path.left >= path.nx + path.nr);
+});
+
+test("a crowded unused path title drops under its own node", () => {
+  const items = [
+    { kind: "main", nx: 200, ny: 120, nr: 6, w: 120, h: 16, side: "below", left: 150, top: 128 },
+    { kind: "path", nx: 130, ny: 132, nr: 6, w: 110, h: 14, side: "right", left: 144, top: 125 }
+  ];
+  const dots = [
+    { nx: 200, ny: 120, nr: 6 },
+    { nx: 130, ny: 132, nr: 6 }
+  ];
+  placeCrowdedPathTitlesBelow(items, dots, 8, { left: 0, right: 390 });
+  const path = items.find((item) => item.kind === "path");
+  assert.equal(path.side, "below");
+  assert.ok(path.top >= path.ny + path.nr);
+  const main = items.find((item) => item.kind === "main");
+  const apartX = path.left + path.w <= main.left || main.left + main.w <= path.left;
+  const apartY = path.top + path.h <= main.top || main.top + main.h <= path.top;
+  assert.ok(apartX || apartY, "unused title clears the chosen title");
 });
 
 test("titles move off neighboring nodes", () => {

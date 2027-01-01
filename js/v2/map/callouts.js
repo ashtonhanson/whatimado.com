@@ -581,6 +581,41 @@ export function pinBesideTitlesRight(items, gap = 8) {
   }
 }
 
+/**
+ * On a tight phone band, an unused roadmap title that still covers another title
+ * or node drops under its own dot. Task titles stay on the right.
+ * @param {Array<{ kind?: string, side?: string, left: number, top: number, w: number, h: number, nx: number, ny: number, nr?: number, hidden?: boolean }>} items
+ * @param {Array<{ nx: number, ny: number, nr?: number }>} dots
+ * @param {number} [gap]
+ * @param {{ left?: number, right?: number } | null} [bounds]
+ */
+export function placeCrowdedPathTitlesBelow(items, dots, gap = 8, bounds = null) {
+  const shown = items.filter((item) => !item.hidden);
+  const boxOf = (item) => ({
+    left: item.left,
+    right: item.left + item.w,
+    top: item.top,
+    bottom: item.top + item.h
+  });
+  const hits = (a, b) => a.left < b.right - 1 && a.right > b.left + 1 && a.top < b.bottom - 1 && a.bottom > b.top + 1;
+  for (const item of shown) {
+    if (item.kind !== "path") continue;
+    const box = boxOf(item);
+    const titleHit = shown.some((other) => other !== item && hits(box, boxOf(other)));
+    const nodeHit = dots.some((dot) => {
+      if (Math.hypot(dot.nx - item.nx, dot.ny - item.ny) < 1) return false;
+      const r = dot.nr || 6;
+      return hits(box, { left: dot.nx - r, right: dot.nx + r, top: dot.ny - r, bottom: dot.ny + r });
+    });
+    if (!titleHit && !nodeHit) continue;
+    item.side = "below";
+    item.left = item.nx - item.w / 2;
+    item.top = item.ny + (item.nr || 6) + gap;
+    if (bounds?.left != null) item.left = Math.max(item.left, bounds.left);
+    if (bounds?.right != null) item.left = Math.min(item.left, bounds.right - item.w);
+  }
+}
+
 const NODE_CLEAR_PAD = 2;
 
 function titleHitsNode(item, dot, pad = NODE_CLEAR_PAD) {

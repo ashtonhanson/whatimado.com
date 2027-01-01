@@ -46,7 +46,7 @@ import { confirmStartNewMap } from "./new-map-dialog.js";
 import { createIntakeController } from "../intake/session.js?v=20261230-listen2";
 import { captureIntakeCheckpoint, checkpointForUserMessage, restoreIntakeCheckpoint } from "../intake/edit-rewind.js?v=20261230-edit1";
 import { hideIntakeChips } from "../components/profile-chips.js";
-import { createPathMapController } from "../map/session.js?v=20261231-dock1";
+import { createPathMapController } from "../map/session.js?v=20270101-choice10";
 import { fallbackIdeas } from "../map/ideas.js?v=20261222-goal1";
 import { createConfirmGateController } from "../roadmap/session.js?v=20261228-read1";
 import { createMissionsController } from "../roadmap/missions.js";
@@ -241,6 +241,16 @@ export function initChatFlow(ctx) {
   }
 
   function applyPathsToMap() {
+    const chosenId = appStore.journey.selectedPathId;
+    if (chosenId) {
+      setSpineAlternatePaths(false);
+      showRoadmapBranch(
+        chosenId,
+        appStore.journey.planConfirmed && appStore.journey.roadmapPathId === chosenId
+          ? appStore.journey.missionsStages
+          : null
+      );
+    }
     mapEl?.syncLiveFromStore();
     setPhase(appStore.journey.selectedPathId ? PHASE.PATH_SELECTED : PHASE.POSSIBILITIES);
     const selected =
@@ -460,7 +470,7 @@ export function initChatFlow(ctx) {
     },
     onShown: (stages) => {
       drafts.sync(stages);
-      setSpineAlternatePaths(Boolean(stages?.length));
+      setSpineAlternatePaths(false);
       setExtraExploreOptions(
         analyticsPageAllowed(authState().user) ? [{ id: "option-analytics", label: "Analytics" }] : []
       );
@@ -612,6 +622,15 @@ export function initChatFlow(ctx) {
     selectGraphNode(nodeId);
     mapEl?.setSelectedNode(nodeId);
     appStore.journey.selectedPathId = nodeId;
+    setSpineAlternatePaths(false);
+    showRoadmapBranch(
+      nodeId,
+      appStore.journey.planConfirmed && appStore.journey.roadmapPathId === nodeId
+        ? appStore.journey.missionsStages
+        : null
+    );
+    mapEl?.syncLiveFromStore();
+    mapEl?.setSelectedNode(nodeId);
     if (startConfirm) appStore.journey.planConfirmed = false;
     setPhase(PHASE.PATH_SELECTED);
     showSelectedPath(node, { generating: startConfirm, keepGate: !switching, scroll: false });
@@ -982,6 +1001,15 @@ export function initChatFlow(ctx) {
 
     const hasPaths = graphStore.nodes.some((node) => node.type === "path");
     if (hasPaths) {
+      if (journey.selectedPathId) {
+        setSpineAlternatePaths(false);
+        showRoadmapBranch(
+          journey.selectedPathId,
+          journey.planConfirmed && journey.roadmapPathId === journey.selectedPathId
+            ? journey.missionsStages
+            : null
+        );
+      }
       mapEl?.syncLiveFromStore();
       renderPathCards();
     }
@@ -1009,8 +1037,10 @@ export function initChatFlow(ctx) {
         ? tailEl
         : null;
     if (endEl) scrollFrameChildIntoView(endEl, { toEnd: !journey.planConfirmed });
-    if (hasPickedRoadmap()) settleFrameAfterPathsReady();
-    else if (journey.messages.length) raiseFrameForTyping({ animate: false });
+    if (hasPickedRoadmap()) {
+      settleFrameAfterPathsReady();
+      revealMapForSelectedRoadmap();
+    } else if (journey.messages.length) raiseFrameForTyping({ animate: false });
     return true;
   }
 

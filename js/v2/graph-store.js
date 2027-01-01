@@ -388,6 +388,17 @@ function layoutScreenScale() {
   return Math.max(0.2, layoutPxPerUnit() * mapLayoutZoom());
 }
 
+/** Phone spacing uses the viewport width so a short map stage cannot stretch the spokes. */
+function phoneScreenScale() {
+  const width = typeof window !== "undefined" ? Math.min(Math.max(window.innerWidth || 390, 320), 900) : 390;
+  return Math.max(0.16, (width / MAP_W) * mapLayoutZoom());
+}
+
+/** @param {number} px */
+function phoneRadius(px) {
+  return px / phoneScreenScale();
+}
+
 /** Spokes added beside Settings, including Analytics. */
 let extraExploreOptions = [];
 
@@ -460,7 +471,7 @@ function linkedColumnStep() {
 function youSpokeRadius() {
   const mobile = isMobileMapLayout();
   const px = mobile ? SPOKE_SCREEN_PX.mobile : SPOKE_SCREEN_PX.desktop;
-  const unit = layoutScreenScale();
+  const unit = mobile ? phoneScreenScale() : layoutScreenScale();
   if (!(unit > 0)) return px;
   return px / unit;
 }
@@ -469,9 +480,7 @@ function youSpokeRadius() {
 function optionSpokeRadius() {
   const base = youSpokeRadius();
   if (!isMobileMapLayout()) return base * 0.78;
-  const unit = layoutScreenScale();
-  const wanted = unit > 0 ? 72 / unit : base * 1.1;
-  return Math.max(base * 0.82, wanted);
+  return phoneRadius(52);
 }
 
 /**
@@ -696,14 +705,13 @@ export function placeLinkedBranch(nodes, rotation, chosenId) {
   const milestoneDist = (index) =>
     chosenDist + (firstMissionStep + milestoneStep * index) * spread;
   const lastDist = milestones.length ? milestoneDist(milestones.length - 1) : chosenDist;
-  const plusScreen = mobile ? 12 : 18;
-  const plusGap = milestones.length ? milestoneStep : plusScreen / layoutScreenScale();
+  const plusScreen = mobile ? 36 : 64;
+  const plusGap = milestones.length ? milestoneStep : plusScreen / (mobile ? phoneScreenScale() : layoutScreenScale());
   const plusDist = lastDist + plusGap * spread;
   /* Sit just past the plus so the star stays in the current camera. */
   const goalDist = plusDist + plusGap * 0.32 * spread;
   const originY = YOU_LINKED.y;
   const columnStep = linkedColumnStep();
-  const siblingStep = linkedColumnStep();
   const chosenX = originX + Math.cos(rotation) * chosenDist;
   const chosenY = originY + Math.sin(rotation) * chosenDist;
 
@@ -749,8 +757,15 @@ export function placeLinkedBranch(nodes, rotation, chosenId) {
     }
     const siblingIndex = pathSiblings.findIndex((entry) => entry.id === node.id);
     if (siblingIndex >= 0) {
-      node.x = chosenX / MAP_W;
-      node.y = (chosenY + childOffset(siblingIndex, siblingStep) * spread) / MAP_H;
+      const count = pathSiblings.length;
+      /* Phones keep unused choices on a short lower-left arc so the chosen line stays readable in the band above the prompt. */
+      const startDeg = mobile ? -124 : -42;
+      const endDeg = mobile ? -172 : -148;
+      const t = count === 1 ? 0.35 : siblingIndex / (count - 1);
+      const rad = ((startDeg + (endDeg - startDeg) * t) * Math.PI) / 180;
+      const reach = mobile ? phoneRadius(64) * spread : spoke * spread;
+      node.x = (originX + Math.cos(rad) * reach) / MAP_W;
+      node.y = (originY - Math.sin(rad) * reach) / MAP_H;
       return;
     }
     const index = Math.max(0, orbit.findIndex((entry) => entry.id === node.id));
@@ -874,17 +889,7 @@ export function showRoadmapBranch(pathId, stages = null) {
     edges.push({ from: "start", to: node.id });
   });
 
-  if (spineAlternatePaths) {
-    const alternates = nodes.filter((node) => node.type === "path" && node.id !== chosenSource.id);
-    for (let index = edges.length - 1; index >= 0; index -= 1) {
-      const edge = edges[index];
-      if (edge.from === "start" && alternates.some((node) => node.id === edge.to)) edges.splice(index, 1);
-    }
-    alternates.forEach((node, index) => {
-      const from = index === 0 ? chosenSource.id : alternates[index - 1].id;
-      edges.push({ from, to: node.id });
-    });
-  }
+  /* Unused roadmap choices stay spokes of You, even after a path is chosen. */
 
   let attachId = chosenSource.id;
   if (Array.isArray(stages) && stages.length) {
