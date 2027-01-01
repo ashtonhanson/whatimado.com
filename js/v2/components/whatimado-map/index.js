@@ -3594,12 +3594,13 @@ export class WhatimadoMap extends HTMLElement {
         el.dataset.anchorY = (box.y + box.height / 2).toFixed(2);
       });
       const gap = fontPx * 0.3;
+      const incomeGap = fontPx * 0.72;
       const titleSize = fontPx * 1.05;
       const incomeSize = fontPx * 0.9;
       const title = group.querySelector(".whatimado-map__goal-title tspan");
       if (title) title.setAttribute("y", String(box.y - gap - titleSize * 0.22));
       const lines = group.querySelectorAll(".whatimado-map__goal-income tspan");
-      if (lines[0]) lines[0].setAttribute("y", String(box.y + box.height + gap + incomeSize * 0.78));
+      if (lines[0]) lines[0].setAttribute("y", String(box.y + box.height + incomeGap + incomeSize * 0.78));
       if (lines[1]) lines[1].setAttribute("dy", "1.25em");
     });
   }

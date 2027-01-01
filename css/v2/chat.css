@@ -745,23 +745,28 @@ whatimado-frame .v2-path-card,
 whatimado-frame .v2-path-card:hover,
 whatimado-frame .v2-path-card.is-selected {
   padding: 0.7rem 0 0.65rem;
+  border-radius: 0;
 }
 
-whatimado-frame .v2-path-card + .v2-path-card,
-whatimado-frame .v2-path-toolbar,
-whatimado-frame .v2-path-feedback,
-whatimado-frame .v2-path-card__actions,
-whatimado-frame .v2-missions__head,
-whatimado-frame .v2-mission,
-whatimado-frame .v2-mission__controls,
-whatimado-frame .v2-resources-acc__panel,
-whatimado-frame .v2-resource-item + .v2-resource-item,
-whatimado-frame .v2-confirm-gate__actions,
-whatimado-frame .v2-intake-chips__done-row,
-whatimado-frame .v2-map-focus__actions,
-whatimado-frame .v2-continuations__actions,
-whatimado-frame .v2-selection #v2-confirm-gate {
+whatimado-frame .v2-possibilities__title,
+whatimado-frame .v2-selection .v2-section-label,
+whatimado-frame .v2-missions__head .v2-section-label {
+  display: inline-block;
+  width: fit-content;
+  max-width: 100%;
+  padding-right: 0.7rem;
+  padding-bottom: 0.22rem;
+  border-bottom: 1px solid var(--v2-border);
+  border-radius: 0;
+}
+
+whatimado-frame .v2-selection__title {
+  border-bottom: none;
+}
+
+whatimado-frame .v2-path-card + .v2-path-card {
   border-top: 1px solid var(--v2-border);
+  border-radius: 0;
 }
 
 whatimado-frame .v2-path-toolbar,
@@ -786,21 +791,21 @@ whatimado-frame .v2-confirm-gate__actions,
 whatimado-frame .v2-map-focus__actions,
 whatimado-frame .v2-continuations__actions {
   margin-top: 0.55rem;
-  padding-top: 0.35rem;
+  padding-top: 0;
+  border-top: none;
 }
 
 whatimado-frame .v2-missions__head {
   padding-bottom: 0.55rem;
   margin-bottom: 0.15rem;
   border-top: none;
-  border-bottom: 1px solid var(--v2-border);
+  border-bottom: none;
 }
 
 whatimado-frame .v2-mission {
   margin-top: 0;
   padding-top: 0.55rem;
-  border-top-style: solid;
-  border-top-color: var(--v2-border);
+  border-top: none;
 }
 
 whatimado-frame .v2-mission:first-child {
@@ -815,11 +820,15 @@ whatimado-frame .v2-resources-acc__trigger {
 whatimado-frame .v2-resources-acc__panel:not(.is-collapsed) {
   margin-top: 0.45rem;
   padding-top: 0.45rem;
+  border-top: none;
 }
 
+whatimado-frame .v2-resource-item,
 whatimado-frame .v2-resource-item + .v2-resource-item {
   margin-top: 0.55rem;
   padding-top: 0.55rem;
+  border-top: none;
+  border-bottom: none;
 }
 
 whatimado-frame .v2-resource-actions {
@@ -861,7 +870,8 @@ whatimado-frame .v2-resource-actions {
   flex-wrap: wrap;
   align-items: center;
   margin-top: 0.55rem;
-  padding-top: 0.45rem;
+  padding-top: 0;
+  border-top: none;
 }
 
 #dynamic-frame .v2-mission__controls > .v2-mission__ctrl,
